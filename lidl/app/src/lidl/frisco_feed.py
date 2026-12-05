@@ -187,6 +187,7 @@ async def weekly_loop(
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
 ) -> None:
     """Co niedzielę o 03:00 odświeża katalog; błąd jednego przebiegu nie zatrzymuje kolejnych."""
+
     async def job() -> None:
         await refresh(history, fetch, directory, now=now())
 

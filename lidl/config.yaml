@@ -1,5 +1,5 @@
 name: "Zakupy (Lidl + Biedronka)"
-version: "1.12.2"
+version: "1.12.3"
 slug: lidl
 description: "Paragony, kupony i gazetki Lidl Plus oraz zakupy w Biedronce dla kilku kont (nieoficjalny)"
 url: "https://github.com/miczu71/ha-lidl-app"
@@ -11,7 +11,7 @@ startup: application
 boot: auto
 ingress: true
 ingress_port: 8099
-panel_icon: mdi:cart-outline
+panel_icon: fav:lidl
 panel_title: "Zakupy"
 panel_admin: true
 homeassistant_api: true

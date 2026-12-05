@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.12.3
+
+- Ikona w pasku bocznym HA: `fav:lidl` (własny zestaw ikon z `/local/fav-icons.js`) zamiast `mdi:cart-outline`; bez tego zestawu pozycja menu nie ma ikony.
+
 ## 1.12.2
 
 - Kody GTIN-14 z wiodącym zerem z paragonów są traktowane jak EAN-13; inne kody poza 8–13 cyfr są liczone i logowane zamiast cichego pominięcia.
