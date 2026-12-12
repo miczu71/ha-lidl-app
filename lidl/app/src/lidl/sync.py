@@ -156,8 +156,9 @@ class HistorySync:
         self, slugs: list[str], *, quiet: bool, countries: tuple[str, ...]
     ) -> list[SyncResult]:
         """Przebieg po kontach z historią; zapisuje wynik (LAST_*) i zwraca wyniki kont, które ruszyły.
-        Sukces = co najmniej jedno konto zaimportowane i żadne nieprzerwane; bez ruszonych kont nic
-        nie zapisuje."""
+        Sukces = wszystkie konta z historią zaimportowane i nieprzerwane; pominięte konto bez błędów
+        pozostałych nic nie zapisuje. Przebieg godzinny (`quiet`, tylko PL) przy `extra_countries` też
+        zapisuje tylko błędy, żeby nie skasować błędu kraju dodatkowego z porannego."""
         with_history = [slug for slug in slugs if self._history.ticket_count(slug) > 0]
         if not with_history:
             self._save_run([NO_HISTORY_ERROR])
@@ -178,7 +179,8 @@ class HistorySync:
             results.append(result)
             if result.stopped:
                 failures.append(f"{slug}: {result.error_type}")
-        if results or failures:
+        complete = len(results) == len(with_history) and not (quiet and self._extra)
+        if failures or complete:
             self._save_run(failures)
         return results
 

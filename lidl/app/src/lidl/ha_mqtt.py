@@ -147,6 +147,9 @@ class Publisher:
             except aiomqtt.MqttError as exc:
                 log.warning("MQTT rozłączone (%s) — ponowna próba za %d s", exc, RECONNECT_DELAY_S)
                 await asyncio.sleep(RECONNECT_DELAY_S)
+            except Exception as exc:  # noqa: BLE001 — zadanie tła ma przeżyć; bez treści (dane brokera)
+                log.error("MQTT: nieoczekiwany błąd (%s)", type(exc).__name__)
+                await asyncio.sleep(RECONNECT_DELAY_S)
             finally:
                 self._client = None
 

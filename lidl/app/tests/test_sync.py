@@ -592,3 +592,35 @@ async def test_non_lidl_error_records_failure_and_reraises(history: History) -> 
         await sync.run_daily(["osoba-1", "osoba-2"])
     assert history.get_setting(LAST_OK_KEY) == "2000-01-01T00:00:00+00:00"
     assert history.get_setting(LAST_ERROR_KEY) == "osoba-2: RuntimeError"
+
+
+async def test_skipped_account_blocks_success_of_the_others(history: History) -> None:
+    src = PerAccountSource({0: ["a"]})
+    sync, _ = _sync(src, history)
+    await sync.import_account("osoba-1", full=True)
+    await sync.import_account("osoba-2", full=True)
+    history.set_setting(LAST_ERROR_KEY, "osoba-2: LidlPlusAuthError")
+    sync.progress("osoba-2").running = True  # trwa ręczny import
+    await sync.run_hourly(["osoba-1", "osoba-2"])
+    assert history.get_setting(LAST_OK_KEY) is None
+    assert history.get_setting(LAST_ERROR_KEY) == "osoba-2: LidlPlusAuthError"
+
+
+async def test_hourly_run_records_expired_session(history: History) -> None:
+    src = PerAccountSource({0: ["a"]})
+    sync, _ = _sync(src, history)
+    await sync.import_account("osoba-1", full=True)
+    history.set_setting(LAST_OK_KEY, "2000-01-01T00:00:00+00:00")
+    src.fail["osoba-1"] = LidlPlusAuthError("wygasła")
+    assert await sync.run_hourly(["osoba-1"]) == 0
+    assert history.get_setting(LAST_OK_KEY) == "2000-01-01T00:00:00+00:00"
+    assert history.get_setting(LAST_ERROR_KEY) == "osoba-1: LidlPlusAuthError"
+
+
+async def test_hourly_success_does_not_clear_foreign_country_error(history: History) -> None:
+    sync = HistorySync(FakeSource({0: ["a"]}), history, pause=0, extra_countries=("CZ",))
+    await sync.import_account("osoba-1", full=True)
+    history.set_setting(LAST_ERROR_KEY, "osoba-1: LidlPlusError")  # z porannego przebiegu
+    await sync.run_hourly(["osoba-1"])
+    assert history.get_setting(LAST_OK_KEY) is None
+    assert history.get_setting(LAST_ERROR_KEY) == "osoba-1: LidlPlusError"

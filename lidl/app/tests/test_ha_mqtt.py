@@ -91,3 +91,25 @@ def test_unchanged_values_are_not_republished(history: History) -> None:
     first = len(client.published)
     asyncio.run(publisher.publish_all(client))  # type: ignore[arg-type]
     assert len(client.published) == first
+
+
+def test_run_survives_unexpected_error(
+    history: History, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.setattr(ha_mqtt, "RECONNECT_DELAY_S", 0)
+    calls: list[int] = []
+
+    def service() -> dict[str, str]:
+        calls.append(1)
+        return {"host": "broker", "port": "nie-liczba"}
+
+    async def scenario() -> None:
+        task = asyncio.create_task(ha_mqtt.Publisher(history, service=service).run())
+        while len(calls) < 2 and not task.done():
+            await asyncio.sleep(0.01)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+
+    asyncio.run(asyncio.wait_for(scenario(), 5))
+    assert len(calls) >= 2
+    assert "ValueError" in caplog.text
