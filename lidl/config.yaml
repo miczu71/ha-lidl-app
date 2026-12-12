@@ -15,6 +15,8 @@ panel_icon: fav:lidl
 panel_title: "Zakupy"
 panel_admin: true
 homeassistant_api: true
+services:
+  - mqtt:want
 map:
   - share:rw
 options:

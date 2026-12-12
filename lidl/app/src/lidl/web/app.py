@@ -25,7 +25,17 @@ from fastapi.responses import JSONResponse, PlainTextResponse, RedirectResponse,
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from lidl import __version__, alerts, catalog, chain_pairs, chain_savings, frisco_feed, pairs, shelf_prices
+from lidl import (
+    __version__,
+    alerts,
+    catalog,
+    chain_pairs,
+    chain_savings,
+    frisco_feed,
+    ha_mqtt,
+    pairs,
+    shelf_prices,
+)
 from lidl.accounts import AccountStore, slugify
 from lidl.budget_feed import BudgetFeed
 from lidl.client.exceptions import LidlPlusAuthError, LidlPlusCannotConnect, LidlPlusError
@@ -259,7 +269,10 @@ def create_app(settings: Settings) -> FastAPI:
             app.state.catalog_dir = (
                 settings.data_dir / "catalog"
             )  # poza repo; plik feedu kasowany po ingeście
+            publisher: ha_mqtt.Publisher | None = None
             if not settings.dev:  # w dev/testach bez zapytań do Lidla i modelu przy starcie
+                publisher = ha_mqtt.Publisher(history, version=__version__)
+                loops.append(asyncio.create_task(publisher.run()))
                 loops.append(
                     asyncio.create_task(frisco_feed.weekly_loop(history, frisco_fetch, app.state.catalog_dir))
                 )
@@ -273,6 +286,8 @@ def create_app(settings: Settings) -> FastAPI:
             try:
                 yield
             finally:
+                if publisher is not None:
+                    await publisher.offline()
                 for loop in loops:
                     loop.cancel()
                 await asyncio.gather(*loops, return_exceptions=True)

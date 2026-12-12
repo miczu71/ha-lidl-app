@@ -11,6 +11,7 @@ import asyncio
 import logging
 from collections.abc import Awaitable, Callable, Coroutine
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from time import monotonic
 from typing import Any, Protocol
 
@@ -27,6 +28,12 @@ from .settings import COUNTRY
 log = logging.getLogger(__name__)
 
 MAX_YEAR_OFFSET = 10  # bezpiecznik; zwykle historia kończy się HTTP 400 przy yearOffset=6
+
+# Wynik przebiegu dziennego/godzinnego (encja „Ostatni udany import”, ha_mqtt).
+LAST_OK_KEY = "receipts_import_last_ok"
+LAST_ATTEMPT_KEY = "receipts_import_last_attempt"
+LAST_ERROR_KEY = "receipts_import_last_error"
+NO_HISTORY_ERROR = "brak kont z historią"
 
 
 SKIPPED_STATUSES = (400, 403, 404)  # kraj bez konta/historii Lidl Plus: pomijany, nie przerywa konta
@@ -53,6 +60,7 @@ class SyncResult:
     skipped: int
     stopped: str | None
     unparsed: int = 0
+    error_type: str | None = None  # nazwa typu wyjątku, bez treści
 
 
 def is_fatal(err: LidlPlusError) -> bool:
@@ -141,24 +149,53 @@ class HistorySync:
 
     async def run_daily(self, slugs: list[str]) -> None:
         """Dzienny przebieg; konta, których nikt jeszcze ręcznie nie zaimportował, pomija."""
-        for slug in slugs:
-            if self._history.ticket_count(slug) > 0 and self.start(
-                slug, full=False, after=False, countries=(COUNTRY, *self._extra)
-            ):
-                await self.wait(slug)
+        await self._run_accounts(slugs, quiet=False, countries=(COUNTRY, *self._extra))
         self._run_after()  # raz po wszystkich kontach
+
+    async def _run_accounts(
+        self, slugs: list[str], *, quiet: bool, countries: tuple[str, ...]
+    ) -> list[SyncResult]:
+        """Przebieg po kontach z historią; zapisuje wynik (LAST_*) i zwraca wyniki kont, które ruszyły.
+        Sukces = co najmniej jedno konto zaimportowane i żadne nieprzerwane; bez ruszonych kont nic
+        nie zapisuje."""
+        with_history = [slug for slug in slugs if self._history.ticket_count(slug) > 0]
+        results: list[SyncResult] = []
+        failures: list[str] = []
+        for slug in with_history:
+            if not self.start(slug, full=False, after=False, quiet=quiet, countries=countries):
+                continue  # trwa ręczny import tego konta
+            try:
+                result = await self.wait(slug)
+            except Exception as exc:  # błąd spoza LidlPlusError: porażka zapisana, wyjątek idzie dalej
+                failures.append(f"{slug}: {type(exc).__name__}")
+                self._save_run(bool(with_history), results, failures)
+                raise
+            if result is None:
+                continue
+            results.append(result)
+            if result.stopped:
+                failures.append(f"{slug}: {result.error_type or type(result.stopped).__name__}")
+        self._save_run(bool(with_history), results, failures)
+        return results
+
+    def _save_run(self, has_history: bool, results: list[SyncResult], failures: list[str]) -> None:
+        if not has_history:
+            failures = [NO_HISTORY_ERROR]
+        now = datetime.now(UTC).isoformat(timespec="seconds")
+        if failures:
+            self._history.set_setting(LAST_ATTEMPT_KEY, now)
+            self._history.set_setting(LAST_ERROR_KEY, ", ".join(failures))
+        elif results:
+            self._history.set_setting(LAST_ATTEMPT_KEY, now)
+            self._history.set_setting(LAST_OK_KEY, now)
+            self._history.set_setting(LAST_ERROR_KEY, "")
 
     async def run_hourly(self, slugs: list[str]) -> int:
         """Godzinny przebieg (E24): tylko paragony, bez kuponów i powiadomień. Konta bez historii i te,
         które już się synchronizują (ręczny import), pomija. Zwraca liczbę nowych paragonów (największa z: na
         liście, ze szczegółami); hook `after` (plik dla Budżetu, kategorie) idzie tylko, gdy coś przyszło."""
-        imported = 0
-        for slug in slugs:
-            if self._history.ticket_count(slug) > 0 and self.start(
-                slug, full=False, after=False, quiet=True, countries=(COUNTRY,)
-            ):
-                result = await self.wait(slug)
-                imported += max(result.new_tickets, result.details) if result else 0
+        results = await self._run_accounts(slugs, quiet=True, countries=(COUNTRY,))
+        imported = sum(max(result.new_tickets, result.details) for result in results)
         if imported:
             self._run_after()
         return imported
@@ -170,6 +207,7 @@ class HistorySync:
         progress.running, progress.done, progress.total, progress.error = True, 0, 0, None
         new = details = skipped = unparsed = 0
         stopped: str | None = None
+        error_type: str | None = None
         auth = False
         began = monotonic()
         chain = self._chain_of(slug)
@@ -217,6 +255,7 @@ class HistorySync:
                     progress.done = details
             except LidlPlusError as err:
                 stopped = str(err) or type(err).__name__
+                error_type = type(err).__name__
                 auth = isinstance(err, LidlPlusAuthError)
                 progress.error = stopped
                 log.warning("Import konta %s przerwany: %s", slug, stopped)
@@ -224,7 +263,7 @@ class HistorySync:
             progress.running = False
         if quiet and not (new or details) and (not stopped or auth):
             # godzinny przebieg bez nowości; wygasłą sesję zgłasza poranny przebieg, nie 17 wpisów dziennie
-            return SyncResult(new, details, skipped, stopped, unparsed)
+            return SyncResult(new, details, skipped, stopped, unparsed, error_type)
         log.info(
             "Import konta %s: %d nowych, %d szczegółów, %d pominiętych, %d nierozpoznanych",
             slug, new, details, skipped, unparsed,
@@ -237,7 +276,7 @@ class HistorySync:
             {"account": slug, "auth": auth, "new": new, "details": details, "stopped": stopped},
             duration_ms=elapsed_ms(began),
         )
-        return SyncResult(new, details, skipped, stopped, unparsed)
+        return SyncResult(new, details, skipped, stopped, unparsed, error_type)
 
     async def _import_lists(self, slug: str, full: bool, country: str = COUNTRY, chain: str = "lidl") -> int:
         new = 0

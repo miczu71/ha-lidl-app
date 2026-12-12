@@ -99,6 +99,11 @@ rundach (albo od razu, gdy modele Google wyczerpały limity) dołącza **modele 
 po 30 próbach, jest odkładana do następnego dnia (6:00) i wraca do kolejki, dopóki gazetka trwa; w zakładce Status
 widać ją jako „odłożoną”.
 
+## Encja „Ostatni udany import”
+Add-on publikuje przez MQTT (Supervisor, `mqtt:want`) sensor `sensor.zakupy_last_ok` z czasem ostatniego udanego
+importu paragonów. Sukces = wszystkie konta z historią zaimportowane bez przerwania; przy błędzie sensor pokazuje
+poprzedni czas, a atrybut `last_error` nazwy typów błędów, bez treści. Bez brokera MQTT encja nie powstanie.
+
 ## Opcje
 
 - **Poziom logów** — debug nie wypisuje tokenów ani kodów logowania.

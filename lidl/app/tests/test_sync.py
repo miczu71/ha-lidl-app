@@ -9,7 +9,7 @@ import pytest
 
 from lidl.client.exceptions import LidlPlusAuthError, LidlPlusCannotConnect, LidlPlusError
 from lidl.history import History
-from lidl.sync import HistorySync
+from lidl.sync import LAST_ATTEMPT_KEY, LAST_ERROR_KEY, LAST_OK_KEY, HistorySync
 
 
 def _html(art_id: str, name: str) -> str:
@@ -513,3 +513,82 @@ async def test_default_chain_is_lidl(history: History) -> None:
     sync, _ = _sync(src, history)
     await sync.import_account("osoba-1", full=False)
     assert history._db.execute("SELECT chain FROM tickets").fetchall() == [("lidl",)]
+
+
+class PerAccountSource(FakeSource):
+    """Jak FakeSource, ale wyjątek tylko dla wskazanych kont."""
+
+    def __init__(self, years: dict[int, list[str]], fail: dict[str, Exception] | None = None) -> None:
+        super().__init__(years)
+        self.fail = fail or {}
+
+    async def tickets(self, slug: str, year_offset: int, country: str = "PL") -> list[dict[str, Any]]:
+        if slug in self.fail:
+            self.list_calls.append(year_offset)
+            raise self.fail[slug]
+        batch = await super().tickets(slug, year_offset, country)
+        return [{**t, "id": f"{slug}-{t['id']}"} for t in batch]  # id unikalne per konto
+
+
+async def test_run_hourly_records_success(history: History) -> None:
+    src = FakeSource({0: ["a"]})
+    sync, _ = _sync(src, history)
+    await sync.import_account("osoba-1", full=True)
+    await sync.run_hourly(["osoba-1"])
+    ok = history.get_setting(LAST_OK_KEY)
+    assert ok is not None and ok.endswith("+00:00") and "T" in ok
+    assert history.get_setting(LAST_ATTEMPT_KEY) == ok
+    assert history.get_setting(LAST_ERROR_KEY) == ""
+
+
+async def test_run_daily_records_success_even_if_one_account_has_no_history(history: History) -> None:
+    src = FakeSource({0: ["a"]})
+    sync, _ = _sync(src, history)
+    await sync.import_account("osoba-1", full=True)  # osoba-2 nigdy nie importowana
+    await sync.run_daily(["osoba-1", "osoba-2"])
+    assert history.get_setting(LAST_OK_KEY) is not None
+    assert history.get_setting(LAST_ERROR_KEY) == ""
+
+
+async def test_failed_account_keeps_old_ok_and_stores_only_error_type(history: History) -> None:
+    src = PerAccountSource({0: ["a"]})
+    sync, _ = _sync(src, history)
+    await sync.import_account("osoba-1", full=True)
+    await sync.import_account("osoba-2", full=True)
+    history.set_setting(LAST_OK_KEY, "2000-01-01T00:00:00+00:00")
+    src.fail["osoba-2"] = LidlPlusAuthError("sekret w treści")
+    await sync.run_daily(["osoba-1", "osoba-2"])
+    assert history.get_setting(LAST_OK_KEY) == "2000-01-01T00:00:00+00:00"
+    assert history.get_setting(LAST_ERROR_KEY) == "osoba-2: LidlPlusAuthError"
+    assert history.get_setting(LAST_ATTEMPT_KEY) is not None
+
+
+async def test_account_already_syncing_is_not_counted(history: History) -> None:
+    src = FakeSource({0: ["a"]})
+    sync, _ = _sync(src, history)
+    await sync.import_account("osoba-1", full=True)
+    sync.progress("osoba-1").running = True  # trwa ręczny import
+    await sync.run_daily(["osoba-1"])
+    assert history.get_setting(LAST_ATTEMPT_KEY) is None
+    assert history.get_setting(LAST_OK_KEY) is None
+
+
+async def test_no_account_with_history_is_a_failure(history: History) -> None:
+    sync, _ = _sync(FakeSource({0: ["a"]}), history)
+    await sync.run_daily(["osoba-1"])
+    assert history.get_setting(LAST_OK_KEY) is None
+    assert history.get_setting(LAST_ERROR_KEY) == "brak kont z historią"
+    assert history.get_setting(LAST_ATTEMPT_KEY) is not None
+
+
+async def test_non_lidl_error_records_failure_and_reraises(history: History) -> None:
+    src = PerAccountSource({0: ["a"]})
+    sync, _ = _sync(src, history)
+    await sync.import_account("osoba-1", full=True)
+    await sync.import_account("osoba-2", full=True)
+    history.set_setting(LAST_OK_KEY, "2000-01-01T00:00:00+00:00")
+    src.fail["osoba-2"] = RuntimeError("boom")
+    with pytest.raises(RuntimeError):
+        await sync.run_daily(["osoba-1", "osoba-2"])
+    assert history.get_setting(LAST_OK_KEY) == "2000-01-01T00:00:00+00:00"
+    assert history.get_setting(LAST_ERROR_KEY) == "osoba-2: RuntimeError"
