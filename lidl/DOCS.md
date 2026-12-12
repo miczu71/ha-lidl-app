@@ -103,6 +103,7 @@ widać ją jako „odłożoną”.
 Add-on publikuje przez MQTT (Supervisor, `mqtt:want`) sensor `sensor.zakupy_last_ok` z czasem ostatniego udanego
 importu paragonów. Sukces = wszystkie konta z historią zaimportowane bez przerwania; przy błędzie sensor pokazuje
 poprzedni czas, a atrybut `last_error` nazwy typów błędów, bez treści. Bez brokera MQTT encja nie powstanie.
+Liczą się tylko przebiegi automatyczne (poranny i godzinny); ręczny import z panelu nie przesuwa encji.
 
 ## Opcje
 

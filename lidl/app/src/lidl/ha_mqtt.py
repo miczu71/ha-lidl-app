@@ -55,12 +55,11 @@ def discovery_config(version: str) -> dict[str, Any]:
 
 def build_snapshot(history: History) -> tuple[str, dict[str, Any]]:
     """Stan (ISO czasu albo ``None``) i atrybuty z ustawień; pusty błąd = ``null``."""
-    state = history.get_setting(LAST_OK_KEY)
     attributes = {
         "last_attempt": history.get_setting(LAST_ATTEMPT_KEY),
         "last_error": history.get_setting(LAST_ERROR_KEY) or None,
     }
-    return (state if state is not None else STATE_UNKNOWN), attributes
+    return history.get_setting(LAST_OK_KEY) or STATE_UNKNOWN, attributes
 
 
 def mqtt_service() -> dict[str, Any] | None:
@@ -95,7 +94,7 @@ class Publisher:
         self._published: dict[str, str] = {}  # temat → ostatni payload
 
     async def publish_all(self, client: aiomqtt.Client) -> None:
-        state, attributes = await asyncio.to_thread(build_snapshot, self._history)
+        state, attributes = build_snapshot(self._history)
         messages = [
             (
                 DISCOVERY_TOPIC,

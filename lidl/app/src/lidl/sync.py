@@ -159,6 +159,9 @@ class HistorySync:
         Sukces = co najmniej jedno konto zaimportowane i żadne nieprzerwane; bez ruszonych kont nic
         nie zapisuje."""
         with_history = [slug for slug in slugs if self._history.ticket_count(slug) > 0]
+        if not with_history:
+            self._save_run([NO_HISTORY_ERROR])
+            return []
         results: list[SyncResult] = []
         failures: list[str] = []
         for slug in with_history:
@@ -168,27 +171,23 @@ class HistorySync:
                 result = await self.wait(slug)
             except Exception as exc:  # błąd spoza LidlPlusError: porażka zapisana, wyjątek idzie dalej
                 failures.append(f"{slug}: {type(exc).__name__}")
-                self._save_run(bool(with_history), results, failures)
+                self._save_run(failures)
                 raise
             if result is None:
                 continue
             results.append(result)
             if result.stopped:
-                failures.append(f"{slug}: {result.error_type or type(result.stopped).__name__}")
-        self._save_run(bool(with_history), results, failures)
+                failures.append(f"{slug}: {result.error_type}")
+        if results or failures:
+            self._save_run(failures)
         return results
 
-    def _save_run(self, has_history: bool, results: list[SyncResult], failures: list[str]) -> None:
-        if not has_history:
-            failures = [NO_HISTORY_ERROR]
+    def _save_run(self, failures: list[str]) -> None:
         now = datetime.now(UTC).isoformat(timespec="seconds")
-        if failures:
-            self._history.set_setting(LAST_ATTEMPT_KEY, now)
-            self._history.set_setting(LAST_ERROR_KEY, ", ".join(failures))
-        elif results:
-            self._history.set_setting(LAST_ATTEMPT_KEY, now)
+        self._history.set_setting(LAST_ATTEMPT_KEY, now)
+        self._history.set_setting(LAST_ERROR_KEY, ", ".join(failures))
+        if not failures:
             self._history.set_setting(LAST_OK_KEY, now)
-            self._history.set_setting(LAST_ERROR_KEY, "")
 
     async def run_hourly(self, slugs: list[str]) -> int:
         """Godzinny przebieg (E24): tylko paragony, bez kuponów i powiadomień. Konta bez historii i te,
