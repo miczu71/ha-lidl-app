@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.0
+
+- Nowa encja `sensor.zakupy_last_ok` („Ostatni udany import”) z czasem ostatniego udanego importu paragonów; wymaga brokera MQTT.
+
 ## 1.12.3
 
 - Ikona w pasku bocznym HA: `fav:lidl` (własny zestaw ikon z `/local/fav-icons.js`) zamiast `mdi:cart-outline`; bez tego zestawu pozycja menu nie ma ikony.
