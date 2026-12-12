@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.13.1
+
+- Encja „Ostatni udany import” odświeża się co godzinę także przy ustawionych krajach dodatkowych.
+
 ## 1.13.0
 
 - Nowa encja `sensor.zakupy_last_ok` („Ostatni udany import”) z czasem ostatniego udanego importu paragonów; wymaga brokera MQTT.

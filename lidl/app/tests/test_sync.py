@@ -9,7 +9,13 @@ import pytest
 
 from lidl.client.exceptions import LidlPlusAuthError, LidlPlusCannotConnect, LidlPlusError
 from lidl.history import History
-from lidl.sync import LAST_ATTEMPT_KEY, LAST_ERROR_KEY, LAST_OK_KEY, HistorySync
+from lidl.sync import (
+    DAILY_ERROR_KEY,
+    LAST_ATTEMPT_KEY,
+    LAST_ERROR_KEY,
+    LAST_OK_KEY,
+    HistorySync,
+)
 
 
 def _html(art_id: str, name: str) -> str:
@@ -617,10 +623,18 @@ async def test_hourly_run_records_expired_session(history: History) -> None:
     assert history.get_setting(LAST_ERROR_KEY) == "osoba-1: LidlPlusAuthError"
 
 
+async def test_hourly_success_advances_with_extra_countries_after_clean_morning(history: History) -> None:
+    sync = HistorySync(FakeSource({0: ["a"]}), history, pause=0, extra_countries=("CZ",))
+    await sync.import_account("osoba-1", full=True)
+    await sync.run_hourly(["osoba-1"])
+    assert history.get_setting(LAST_OK_KEY) is not None
+
+
 async def test_hourly_success_does_not_clear_foreign_country_error(history: History) -> None:
     sync = HistorySync(FakeSource({0: ["a"]}), history, pause=0, extra_countries=("CZ",))
     await sync.import_account("osoba-1", full=True)
     history.set_setting(LAST_ERROR_KEY, "osoba-1: LidlPlusError")  # z porannego przebiegu
+    history.set_setting(DAILY_ERROR_KEY, "osoba-1: LidlPlusError")
     await sync.run_hourly(["osoba-1"])
     assert history.get_setting(LAST_OK_KEY) is None
     assert history.get_setting(LAST_ERROR_KEY) == "osoba-1: LidlPlusError"
