@@ -22,3 +22,21 @@ e-paragon niepotwierdzony — to główne ryzyko spike'a.
 ## Rollback
 Spike nie zmienia add-onu ani danych. Cofnięcie = usunięcie `~/dev/rossmann-spike` i tokenu z `~/.secrets`
 (wylogowanie urządzeń w aplikacji Rossmann).
+
+## Wynik E33.0a (2026-12-15, analiza APK bez konta, tylko odczyt)
+**Artefakt:** `pl.com.rossmann.centauros` 5.116.1 (versionCode 17894), bundle APKM z APKMirror, SHA-256
+`4fbabc5af84d4096501d7bbdf4f3c217bd610dba527067152d02ce6deb975e92` (pobrany od usera przez Drive); `base.apk`
+SHA-256 `2e510c44…6240e`; podpis v2+v3, jeden signer, cert SHA-256 `a3b9b7e8f943547fa09d791cc1a4c4e67ce547c95a516487de4a9471858d9962`
+(deklaracja, REA nie weryfikuje kryptograficznie; brak referencyjnego odcisku Rossmanna — NIEZWERYFIKOWANE). Pliki w `~/dev/rossmann-apk/` (poza repo).
+**Aplikacja:** natywna Android (Kotlin, Hilt, Retrofit; 6× dex; bez Fluttera/RN). Backend `https://api.rossmann.pl` (host z `resources.arsc`),
+mikroserwisy w ścieżkach (`sauth/`, `loyalty/`, `orders/`, `coupons/`, `shelves/`, `stocks/`, `basket/`…). Dodatkowo SDK Synerise (śledzenie).
+**Logowanie (`sauth/v3`):** `auth/login/client` (+ `/simple-auth`, `/conditional`, `/anonymous`, `/incognito`), `auth/refresh/client`, `my-account/logout`.
+Metoda logowania użytkownika (SMS/hasło/kod) jeszcze nieznana.
+**Historia zakupów — jest, także stacjonarnych:** `orders/order/grouped-history` (+ `/filters`), `orders/order/offline/{orderId}`,
+`orders/order/online/{orderId}`; klasy `orderHistory/…` (`OrderHistoryType`, `Product`, `Discount`, `Payment`, `Savings`, `SavedMoney`),
+symbole `getOrderHistoryOfflineDetails`, `getHasMoreTransactions` (stronicowanie). Inne przydatne: `loyalty/api/Club/member`, `loyalty/api/Vouchers`,
+`coupons/api/…`, ceny półkowe `shelves/api/v2/Products/{id}/shop/{shopNumber}`, stan `stocks/api/shops/{n}/products/{id}/stock`.
+**Niewiadome (decydują o bramce, do E33.0b/E33.0c):** (1) czy pozycje paragonu stacjonarnego mają EAN/kod produktu (pola klasy `Product`);
+(2) głębokość historii (≥ ~12 mies.?); (3) metody HTTP, parametry i nagłówki (`Authorization`?); (4) czas życia sesji i odświeżanie;
+(5) jak logować się bez przeglądarki (kod SMS/hasło). Następne: E33.0c dekompilacja wybranych klas `orderHistory` (jadx jak przy Biedronce)
+albo od razu E33.0b na koncie — przy tym drugim potrzebne logowanie usera.
