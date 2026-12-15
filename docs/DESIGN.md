@@ -44,7 +44,7 @@ Kontener treści do 720 px, wyśrodkowany.
 ## Biedronka (D2, 2026-11-19)
 Sekcje tylko dla Biedronki (konto i logowanie, paragon, oszczędzanie E28.5) mają własny, ciemny styl pod zakresem
 `.chain-biedronka` w `app.css`; styl Lidla poza zakresem się nie zmienia. Źródło: system „Biedronka” (Claude Design,
-prywatny, https://claude.ai/artifact/FpBQURrSJZKhU9QXDmHxJr), makiety „Makiety Biedronki”, zrzuty aplikacji lokalnie
+prywatny, (Artifact prywatny)), makiety „Makiety Biedronki”, zrzuty aplikacji lokalnie
 w `~/dev/biedronka-design-refs` (poza repo, dane osobowe). Bez logo, maskotki i fontów Biedronki (Figtree zostaje).
 - Zakres nadpisuje te same tokeny (`--surface`, `--ink`, `--blue` jako koral `#f2605b` z tekstem `#17181f`…), więc
   istniejące komponenty (karty, przyciski, pola) działają w nim bez zmian. Czerwień marki `--bdr-ladybug` tylko na dużych polach.
