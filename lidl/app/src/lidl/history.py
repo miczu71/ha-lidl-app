@@ -56,7 +56,7 @@ def elapsed_ms(began: float) -> int:
     return round((monotonic() - began) * 1000)
 
 
-SCHEMA_VERSION = 17
+SCHEMA_VERSION = 18
 _PAIR_BACK_TO_PROPOSED = "SET status = 'proposed', lidl_art_id = NULL, source = 'ai', decided_at = NULL"
 FOREIGN_PARSER_VERSION = 1  # własna wersja szczegółów zagranicznych (PARSER_VERSION dotyczy tylko PL)
 CANDIDATE_MIN_PURCHASES = 3
@@ -991,6 +991,8 @@ class History:
             self._migrate_v15(path)
         if has_tables and version < 17:
             self._migrate_v16(path)
+        if has_tables and version < 18:
+            self._migrate_v17(path)
         self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         self._bulk = False
         self._memo: dict[tuple[Any, ...], Any] = {}
@@ -1136,6 +1138,16 @@ class History:
             self._db.backup(dest)
         finally:
             dest.close()
+
+    def _migrate_v17(self, path: Path) -> None:
+        """v17 → v18: paragony Kauflanda pobierane ponownie (działy alkoholi); kopia `.pre-kaufland-dept`."""
+        if not self._db.execute(
+            "SELECT 1 FROM pragma_table_info('tickets') WHERE name = 'detail_version'"
+        ).fetchone():
+            return
+        self._backup(path, ".pre-kaufland-dept")
+        with self._db:
+            self._db.execute("UPDATE tickets SET detail_version = 0 WHERE chain = 'kaufland'")
 
     def _migrate_v16(self, path: Path) -> None:
         """v16 → v17: tabela `shelf_absent` (z _SCHEMA); kopia `.pre-absent`."""

@@ -18,8 +18,9 @@ from .savings import _norm
 
 _AMOUNT = re.compile(r"\d+,\d{2}(?!\d)")
 _WEIGHT = re.compile(r"(\d+,\d{3})\s*KG\b\s+(\d+,\d{2})(?!\d)", re.IGNORECASE)
-# reszta linii po nazwie pozycji: kwota, waga albo „2 * …” (nie dalszy ciąg innej, dłuższej nazwy)
-_AFTER_NAME = re.compile(r"-?\d+,\d{2,3}(?![\d%])|\d+\s*[*x×]", re.IGNORECASE)
+# reszta linii po nazwie pozycji: kwota, waga albo „2 * …” (nie dalszy ciąg innej, dłuższej nazwy);
+# przed nimi może stać gwiazdka (alkohol)
+_AFTER_NAME = re.compile(r"(?:\*\s*)?(?:-?\d+,\d{2,3}(?![\d%])|\d+\s*[*x×])", re.IGNORECASE)
 
 _RECEIPT_KEYS = ("id", "timestamp", "currency", "sum", "saving", "bonusPoints")
 _STORE_KEYS = ("id", "name", "street", "city")

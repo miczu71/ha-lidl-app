@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.1
+
+- Kaufland: alkohole (linie z gwiazdką na wydruku) trafiają do swojego działu. Zapisane paragony Kauflanda są raz pobierane ponownie; przed tym powstaje kopia bazy `.pre-kaufland-dept`.
+
 ## 1.14.0
 
 - Konto Kaufland: logowanie w przeglądarce (PKCE, także przez Google) i import paragonów, z działami, rabatami i punktami XTRA na paragonie.

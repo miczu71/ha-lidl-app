@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 
-from kaufland_data import receipt
+from kaufland_data import printed, receipt
 
 from lidl.receipt_kaufland import parse_kaufland, sanitize_kaufland
 
@@ -68,3 +68,18 @@ def test_sanitized_copy_keeps_only_allowed_fields_and_departments() -> None:
     assert clean["store"]["name"] == "Kaufland Miasto A"
     assert "receiptText" in raw  # wejście bez zmian
     assert sanitize_kaufland(clean)["departments"] == clean["departments"]
+
+
+def test_star_after_name_does_not_hide_the_department() -> None:
+    lines = ["Cena PLN", "Alkohole", "Wino testowe 0,75L *        12,34 A", "Cydr testowy *     5,00 A"]
+    raw = receipt(
+        receiptText=printed(lines),
+        positions=[
+            {"name": "Wino testowe 0,75L", "quantity": 1.0, "unitPrice": 1234, "total": 1234},
+            {"name": "Cydr testowy", "quantity": 1.0, "unitPrice": 500, "total": 500},
+        ],
+    )
+    assert sanitize_kaufland(raw)["departments"] == {
+        "Wino testowe 0,75L": "Alkohole",
+        "Cydr testowy": "Alkohole",
+    }
