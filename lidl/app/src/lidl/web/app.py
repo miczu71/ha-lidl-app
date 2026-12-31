@@ -334,6 +334,21 @@ def create_app(settings: Settings) -> FastAPI:
     def base(request: Request) -> str:
         return request.headers.get("x-ingress-path", "").rstrip("/")
 
+    def has_kaufland(request: Request) -> bool:
+        return any(a.connected and a.chain == "kaufland" for a in service(request).store.list())
+
+    def coupons_ctx(request: Request, chain: str, path: str) -> dict[str, Any]:
+        """Karty kont jednej sieci i stan porannego sprawdzania (strony „Kupony” Lidla i Kauflanda)."""
+        job: DailyJob = request.app.state.job
+        history: History = request.app.state.history
+        return {
+            "clear_href": f"{base(request)}{path}",
+            "cards": coupon_cards(service(request).store.list(), history, datetime.now(UTC), chain),
+            "running": job.running,
+            "last_check": fmt_time_day_month(job.last_check) if job.last_check else None,
+            "run_time": settings.run_time.strftime("%H:%M"),
+        }
+
     def render(request: Request, name: str, status_code: int = 200, **ctx: Any) -> Response:
         alert = bool(getattr(request.app.state, "problems", None))  # kropka przy zakładce Status (E23.3)
         chains_present = request.app.state.history.has_chains()
@@ -347,6 +362,7 @@ def create_app(settings: Settings) -> FastAPI:
                 "alert": alert,
                 "multi_chain": multi_chain,
                 "bdr_tab": "biedronka" in chains_present,  # chip „Biedronka” w Kuponach (E28.5.2)
+                "kl_tab": has_kaufland(request),  # chip „Kaufland” w Kuponach (E34 K3u)
                 **ctx,
             },
             status_code=status_code,
@@ -1136,12 +1152,8 @@ def create_app(settings: Settings) -> FastAPI:
         ctx: dict[str, Any] = {
             "section": "kupony",
             "q": q,
-            "clear_href": f"{base(request)}/kupony",
-            "cards": coupon_cards(service(request).store.list(), history, datetime.now(UTC)),
+            **coupons_ctx(request, "lidl", "/kupony"),
             "dry_run": job.dry_run,
-            "running": job.running,
-            "last_check": fmt_time_day_month(job.last_check) if job.last_check else None,
-            "run_time": settings.run_time.strftime("%H:%M"),
             "rewards": reward_cards(request.app.state.rewards.last, date.today()),
         }
         target = request.headers.get("hx-target")
@@ -1162,13 +1174,21 @@ def create_app(settings: Settings) -> FastAPI:
         month = month_banner(lambda: history.ticket_months(ReceiptFilter()), date.today())
         return render(request, "coupons.html", **ctx, month=month)
 
+    @app.get("/kaufland")
+    async def kaufland_coupons_page(request: Request) -> Response:
+        if not has_kaufland(request):
+            return go(request, "/kupony")
+        ctx = coupons_ctx(request, "kaufland", "/kaufland")
+        return render(request, "kaufland.html", section="kaufland", **ctx)
+
     @app.post("/kupony/{slug}/{promotion_id}/aktywuj")
     async def activate_coupon(request: Request, slug: str, promotion_id: str) -> Response:
         try:
             await request.app.state.runner.activate_one(slug, promotion_id)
         except LidlPlusError as err:
             log.warning("Ręczna aktywacja kuponu na koncie %s nieudana: %s", slug, err)
-        return go(request, f"/kupony#kupony-{quote(slug)}")
+        kaufland = any(a.slug == slug and a.chain == "kaufland" for a in service(request).store.list())
+        return go(request, f"/{'kaufland' if kaufland else 'kupony'}#kupony-{quote(slug)}")
 
     def toggled(request: Request, art_id: str) -> Response:
         """Po gwiazdce/przełączniku: htmx dostaje sam wiersz i liczniki (E22.3), bez JS — powrót na listę."""

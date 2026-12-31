@@ -464,30 +464,66 @@ async def test_daily_job_fetches_kaufland_without_activation_and_notification(
 # --- panel ---
 
 
-def test_coupons_page_shows_kaufland_card(client: TestClient) -> None:
+def _accounts(client: TestClient, *chains: tuple[str, str]) -> History:
     state: Any = client.app.state  # type: ignore[attr-defined]
     store: AccountStore = state.service.store
-    for label, chain in (("Osoba 1", "lidl"), ("Osoba 2", "lidl"), ("Osoba 3", "kaufland")):
+    for label, chain in chains:
         acc = store.create(label, chain=chain)
         store.save_tokens(acc.slug, {"access_token": "a", "refresh_token": "r"})
     history: History = state.history
-    same = _coupon("S", name="Wspólny kupon")
-    for slug in ("osoba-1", "osoba-2"):
-        history.save_coupons(slug, parse_coupons(to_payload(_list(same), {}, NOW)), "t1")
-    kaufland = _list(same, _coupon("B", name="Kupon na mleko", endDate="2099-04-01T00:00:00"))
-    kaufland["storeCoupons"]["coupons"][0]["productImage"] = None
-    history.save_coupons("osoba-3", parse_coupons(to_payload(kaufland, KEYS, NOW)), "t1")
+    return history
 
-    page = client.get("/kupony").text
-    assert "Osoba 3 (Kaufland)" in page
-    assert "Kupony Kauflanda aktywujesz przyciskiem" in page
-    card = page[page.index('id="kupony-osoba-3"') :]
-    card = card[: card.index("</ul>")]
-    assert card.index("Kupon na mleko") < card.index("Wspólny kupon")  # dopasowane na górze
-    assert card.count("kupujesz") == 1 and "wspólny" not in card and "tylko" not in card
-    assert 'action="/kupony/osoba-3/B/aktywuj"' in card
-    lidl = page[page.index('id="kupony-osoba-1"') : page.index('id="kupony-osoba-2"')]
-    assert ">wspólny<" in lidl and "kupujesz" not in lidl
+
+def _save_kaufland(history: History, slug: str, *coupons: dict[str, Any]) -> None:
+    history.save_coupons(slug, parse_coupons(to_payload(_list(*coupons), KEYS, NOW)), "t1")
+
+
+def test_coupons_are_split_by_store(client: TestClient) -> None:
+    history = _accounts(client, ("Osoba 1", "lidl"), ("Osoba 2", "biedronka"), ("Osoba 3", "kaufland"))
+    milk = _coupon("B", name="Kupon na mleko", endDate="2099-04-01T00:00:00")
+    _save_kaufland(history, "osoba-3", _coupon("S", name="Inny kupon", productImage=None), milk)
+
+    lidl = client.get("/kupony").text
+    assert 'href="/kaufland"' in lidl and "Kauflanda aktywujesz" not in lidl
+    assert "Kupon na mleko" not in lidl and "kupony-osoba-3" not in lidl
+    assert "kupony-osoba-2" not in lidl  # konto Biedronki nie ma karty kuponów
+
+    page = client.get("/kaufland").text
+    assert 'class="stack chain-kaufland"' in page and 'data-chain="kaufland" aria-current="page"' in page
+    assert "Osoba 3 · aktywne 0 z 2" in page and "(Kaufland)" not in page
+    assert "data-tab aria-controls" not in page and "hidden>" not in page  # jedno konto bez zakładek
+    assert "kupony-osoba-1" not in page and "Efekt kuponów" not in page
+    assert page.index("Kupon na mleko") < page.index("Inny kupon")  # dopasowane na górze
+    assert page.count("kupujesz") == 1
+    assert 'action="/kupony/osoba-3/B/aktywuj"' in page
+
+
+def test_kaufland_page_tabs_for_two_accounts_and_today(client: TestClient) -> None:
+    history = _accounts(client, ("Osoba 1", "kaufland"), ("Osoba 2", "kaufland"))
+    tonight = datetime.now().astimezone().replace(hour=23, minute=59, second=59, microsecond=0)
+    _save_kaufland(history, "osoba-1", _coupon("T", endDate=tonight.isoformat()))
+
+    page = client.get("/kaufland").text
+    assert page.count("data-tab aria-controls") == 2 and "wspólny" not in page
+    assert "Tylko dzisiaj" in page
+    assert "pojawią się po pierwszym sprawdzeniu" in page  # drugie konto jeszcze bez kuponów
+
+
+def test_kaufland_page_needs_account_and_activation_returns_there(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    r = client.get("/kaufland", follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"] == "/kupony"
+    assert 'href="/kaufland"' not in client.get("/kupony").text
+
+    _accounts(client, ("Osoba 1", "kaufland"))
+
+    async def activate_one(slug: str, promotion_id: str) -> bool:
+        return True
+
+    monkeypatch.setattr(client.app.state.runner, "activate_one", activate_one)  # type: ignore[attr-defined]
+    r = client.post("/kupony/osoba-1/B/aktywuj", follow_redirects=False)
+    assert r.headers["location"] == "/kaufland#kupony-osoba-1"
 
 
 def test_web_wires_item_keys_from_history(client: TestClient) -> None:

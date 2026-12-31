@@ -30,7 +30,7 @@
       ("Paragony", "M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6",
         [("paragony", "Paragony", true), ("produkty", "Produkty", true)]),
       ("Kupony", "M3 12V4h8l10 10-8 8z M7.5 8.5h.01",
-        [("kupony", "Lidl", true), ("biedronka", "Biedronka", bdr_tab)]),
+        [("kupony", "Lidl", true), ("biedronka", "Biedronka", bdr_tab), ("kaufland", "Kaufland", kl_tab)]),
       ("Oszczędności", "M19 5L5 19 M7 9a2 2 0 100-4 2 2 0 000 4z M17 19a2 2 0 100-4 2 2 0 000 4z",
         [("oszczednosci", "Oszczędności", true)]),
       ("Analiza", "M4 20h17 M7 20v-7 M12 20V5 M17 20v-10",
@@ -53,7 +53,7 @@
     </nav>
     {% if menu_ns.menu_subs | length > 1 %}<nav class="nav" aria-label="Sekcje">
       {% for key, label, _ in menu_ns.menu_subs %}
-      <a class="ds-chip{% if section == key %} ds-chip--on{% endif %}" href="{{ base }}/{{ key }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "status" and alert %}<span class="dot" aria-hidden="true"></span><span class="vh"> — wymaga działania</span>{% endif %}</a>
+      <a class="ds-chip{% if section == key %} ds-chip--on{% endif %}" href="{{ base }}/{{ key }}"{% if key == "kaufland" %} data-chain="kaufland"{% endif %}{% if section == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "status" and alert %}<span class="dot" aria-hidden="true"></span><span class="vh"> — wymaga działania</span>{% endif %}</a>
       {% endfor %}
     </nav>{% endif %}{% endif %}
     {% block main %}{% endblock %}

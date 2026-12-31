@@ -111,13 +111,15 @@ def coupon_facts(rows: list[dict[str, Any]]) -> dict[str, int]:
     }
 
 
-def coupon_cards(accounts: list[Account], history: History, now: datetime) -> list[dict[str, Any]]:
-    """Bieżące kupony każdego połączonego konta ze statusem słownym (daty w czasie lokalnym) i znacznikiem
-    „wspólny” / „tylko <konto>” (ten sam tytuł i rabat na wszystkich kontach Lidla). Na karcie Kauflanda
-    kupony na kupowane produkty stoją na górze (`bought`)."""
+def coupon_cards(
+    accounts: list[Account], history: History, now: datetime, chain: str
+) -> list[dict[str, Any]]:
+    """Bieżące kupony połączonych kont sieci `chain` ze statusem słownym (daty w czasie lokalnym). U Lidla
+    znacznik „wspólny” / „tylko <konto>” (ten sam tytuł i rabat na wszystkich kontach), u Kauflanda kupony
+    na kupowane produkty stoją na górze (`bought`)."""
     cards: list[dict[str, Any]] = []
     for a in accounts:
-        if not a.connected:
+        if not a.connected or a.chain != chain:
             continue
         rows = []
         for c in history.account_coupons(a.slug):
@@ -144,23 +146,24 @@ def coupon_cards(accounts: list[Account], history: History, now: datetime) -> li
                     "title": c["title"],
                     "discount": c["discount"],
                     "until": "do " + fmt_day_month(end.astimezone().date()),
+                    "today": end.astimezone().date() == now.astimezone().date(),
                     "kind": kind,
                     "label": label,
                     "online": bool(c["online"]),
-                    "bought": a.chain == "kaufland" and bool(c["article_ids"]),
+                    "bought": chain == "kaufland" and bool(c["article_ids"]),
                 }
             )
-        if a.chain == "kaufland":
-            rows.sort(key=lambda r: not r["bought"])
-        cards.append({"slug": a.slug, "label": a.display_label, "chain": a.chain, "rows": rows})
+        rows.sort(key=lambda r: not r["bought"])  # u Lidla nic nie zmienia
+        cards.append({"slug": a.slug, "label": a.label, "rows": rows})
     # wspólny = ten sam tytuł i rabat na wszystkich kontach Lidla; None przy jednym koncie (bez znaczników)
-    lidl = [c for c in cards if c["chain"] == "lidl"]
+    compared = chain == "lidl" and len(cards) > 1
     common = (
-        set.intersection(*({(r["title"], r["discount"]) for r in c["rows"]} for c in lidl)) if lidl else set()
+        set.intersection(*({(r["title"], r["discount"]) for r in c["rows"]} for c in cards))
+        if compared
+        else set()
     )
     for card in cards:
         rows = card["rows"]
-        compared = card["chain"] == "lidl" and len(lidl) > 1
         for r in rows:
             r["shared"] = (r["title"], r["discount"]) in common if compared else None
         card.update(
