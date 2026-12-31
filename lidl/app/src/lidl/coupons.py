@@ -153,7 +153,8 @@ class CouponRunner:
                 log.warning("Kupony konta %s: przebieg przerwany (%s)", slug, err)
                 self._history.log_event(
                     "coupons", "error", f"Kupony {slug}: przebieg przerwany ({err})",
-                    {"account": slug, "auth": isinstance(err, LidlPlusAuthError)},
+                    # auto=False to Kaufland: odmowa innego hosta to nie wygasła sesja konta
+                    {"account": slug, "auth": auto and isinstance(err, LidlPlusAuthError)},
                 )  # fmt: skip
                 continue
             active, decisions = len(report.active), sum(a.new for a in report.activations)
@@ -204,10 +205,14 @@ class CouponRunner:
         row = next(
             (r for r in self._history.account_coupons(slug) if r["promotion_id"] == promotion_id), None
         )
-        done = await self._activate(slug, [(promotion_id, row["coupon_id"])]) if row else {}
-        self._history.set_coupon_statuses(
-            slug, [(promotion_id, "manual" if done else "failed", done.get(promotion_id))]
-        )
+        done: dict[str, str] = {}
+        try:
+            if row:
+                done = await self._activate(slug, [(promotion_id, row["coupon_id"])])
+        finally:  # błąd (też przy ponowieniu) zostawia na karcie „Nie udało się”
+            self._history.set_coupon_statuses(
+                slug, [(promotion_id, "manual" if done else "failed", done.get(promotion_id))]
+            )
 
     async def _activate(self, slug: str, coupons: list[tuple[str, str]]) -> dict[str, str]:
         """Aktywuje kupony (`promotionId`, `id`); zwraca `promotionId` -> `id`, po którym się udało. Po
@@ -238,6 +243,6 @@ class CouponRunner:
         except LidlPlusError as err:
             if is_fatal(err):
                 raise
-            log.info("Kupon %s: aktywacja nieudana (%s)", coupon_id, err)
+            log.warning("Kupon %s: aktywacja nieudana (%s)", coupon_id, err)
             return False
         return True

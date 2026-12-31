@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import os
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date, timedelta
 
 import aiohttp
@@ -189,15 +189,21 @@ def compose_watched(
     today: date,
     shelf: Sequence[tuple[str, ShelfOffer]] = (),
     back: Sequence[str] = (),
+    other: Collection[str] = (),
 ) -> tuple[str, str] | None:
     """Obserwowane produkty (E15): kupony (para etykieta konta, kupon), trwające promocje, ceny półkowe
     Biedronki (E29.3, para nazwa produktu, oferta) i produkty, które wróciły na półkę (E30.3, nazwy),
-    linia na rzecz; ten sam kupon na obu kontach to jedna linia. None, gdy nic."""
+    linia na rzecz; ten sam kupon na obu kontach to jedna linia. `other` — etykiety kont spoza Lidla. None,
+    gdy nic."""
     who: dict[tuple[str, str, date], list[str]] = {}
     for label, c in coupons:
         who.setdefault((_name(c), _discount(c.discount), c.valid_to), []).append(label)
-    rows = [(name, "kupon", disc, end, "obie karty" if len(labels) > 1 else labels[0])
-            for (name, disc, end), labels in who.items()]  # fmt: skip
+
+    def holders(labels: list[str]) -> str:
+        both = len(labels) == 2 and not set(labels) & set(other)
+        return "obie karty" if both else ", ".join(labels)
+
+    rows = [(name, "kupon", disc, end, holders(labels)) for (name, disc, end), labels in who.items()]
     rows += [
         (p.title, "promocja", _discount(p.discount), p.end, f"od {fmt_until(p.start, today)}") for p in promos
     ]
@@ -218,7 +224,8 @@ def compose_watched(
     body = [f"{_offer(name, disc, end, today)} · {kind} {note}" for name, kind, disc, end, note in rows]
     body += [_shelf_line(name, offer, today) for name, offer in shelf]
     body += [f"{name} wróciło na półkę · Biedronka" for name in back]
-    return "Lidl: " + title, "\n".join(body)
+    mixed = any(label in other for label, _ in coupons)
+    return ("Zakupy: " if mixed else "Lidl: ") + title, "\n".join(body)
 
 
 def _shelf_line(name: str, offer: ShelfOffer, today: date) -> str:

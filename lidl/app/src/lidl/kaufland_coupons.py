@@ -20,6 +20,7 @@ log = logging.getLogger(__name__)
 
 ACTIVE = (1, 2)
 USED = 3  # zablokowany albo wykorzystany
+_UNSAFE_ID = re.compile(r"[/\\?#\"'\s]|\.\.")
 _ITEMNO = re.compile(r"(?<!\d)\d{8}(?!\d)")
 
 
@@ -90,6 +91,9 @@ def to_payload(data: Any, item_keys: Mapping[str, Iterable[str]], now: datetime)
         if not active and c.get("buttonActive") is not True and start <= now:
             continue
         gcn = str(c["gcn"])
+        if _UNSAFE_ID.search(gcn):  # trafia do ścieżki formularza i selektora w panelu
+            log.warning("Kupon Kauflanda z nietypowym identyfikatorem: pominięty")
+            continue
         promotions.append(
             {
                 "id": gcn,

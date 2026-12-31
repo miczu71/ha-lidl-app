@@ -276,23 +276,25 @@ class DailyJob:
         try:
             results = await self._runner.run_all(accounts, dry_run=self.dry_run)
             rewards = await self._rewards.run_all(accounts)
+            self.last_check = datetime.now()
+            promos = self._promotions.active(date.today())
+            sent = self._history.watched_sent_keys()
+            fresh = _unsent("m", promos, sent)  # poranne: każda promocja raz, choć trwa kilka dni
+            try:
+                bdr = notify.bdr_line(self._history.savings_list(), date.today())
+            except Exception:  # dodatkowa linia nie może zatrzymać głównego powiadomienia
+                log.exception("Linia Biedronki w powiadomieniu nieudana")
+                bdr = None
+            message = notify.compose(
+                results, rewards, dry_run=self.dry_run, promos=list(fresh.values()), bdr=bdr
+            )
+            notified = await notify.send(self._session, message) if message else False
+            if notified and not self.dry_run:
+                self._history.mark_watched_sent(fresh, datetime.now().isoformat())
             kaufland = self._kaufland_accounts()
             await self._kaufland_coupons(kaufland)
         finally:
             self.running = False
-        self.last_check = datetime.now()
-        promos = self._promotions.active(date.today())
-        sent = self._history.watched_sent_keys()
-        fresh = _unsent("m", promos, sent)  # poranne: każda promocja raz, choć trwa kilka dni
-        try:
-            bdr = notify.bdr_line(self._history.savings_list(), date.today())
-        except Exception:  # dodatkowa linia nie może zatrzymać głównego powiadomienia
-            log.exception("Linia Biedronki w powiadomieniu nieudana")
-            bdr = None
-        message = notify.compose(results, rewards, dry_run=self.dry_run, promos=list(fresh.values()), bdr=bdr)
-        notified = await notify.send(self._session, message) if message else False
-        if notified and not self.dry_run:
-            self._history.mark_watched_sent(fresh, datetime.now().isoformat())
         await self._watched(dict(accounts + kaufland), promos, sent)
         statuses = Counter(a.status for r in results.values() for a in r.activations if a.new)
         return {
@@ -347,6 +349,7 @@ class DailyJob:
             today,
             [(name, offer) for _, name, offer in shelf],
             back=back,
+            other=[label for _, label in self._kaufland_accounts()],
         )
         if not message:
             return
