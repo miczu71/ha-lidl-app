@@ -26,7 +26,6 @@ from .rewards import Rewards, RewardsRunner
 from .shelf_prices import RefreshResult, ShelfOffer, shelf_offers
 from .shopdays import is_shopping_day
 from .sync import HistorySync
-from .text import chain_label
 
 log = logging.getLogger(__name__)
 
@@ -156,9 +155,7 @@ class DailyJob:
     def _kaufland_accounts(self) -> list[tuple[str, str]]:
         """Połączone konta Kauflanda (nazwa z siecią): kupony tylko pobierane, bez aktywacji."""
         return [
-            (a.slug, f"{a.label} ({chain_label(a.chain)})")
-            for a in self._store.list()
-            if a.connected and a.chain == "kaufland"
+            (a.slug, a.display_label) for a in self._store.list() if a.connected and a.chain == "kaufland"
         ]
 
     def _import_slugs(self) -> list[str]:

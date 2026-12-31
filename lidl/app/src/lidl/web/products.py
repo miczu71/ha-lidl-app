@@ -11,7 +11,7 @@ from lidl.accounts import Account
 from lidl.history import ADDON_START, EFFECT_DAYS, CouponCandidate, History, RankedProduct
 from lidl.rewards import Rewards
 from lidl.sync import HistorySync
-from lidl.text import chain_label, count_text, fmt_day_month, fmt_recent, fmt_until
+from lidl.text import count_text, fmt_day_month, fmt_recent, fmt_until
 
 from .chart import fmt_pln
 
@@ -150,11 +150,9 @@ def coupon_cards(accounts: list[Account], history: History, now: datetime) -> li
                     "bought": a.chain == "kaufland" and bool(c["article_ids"]),
                 }
             )
-        label = a.label
         if a.chain == "kaufland":
             rows.sort(key=lambda r: not r["bought"])
-            label = f"{a.label} ({chain_label(a.chain)})"
-        cards.append({"slug": a.slug, "label": label, "chain": a.chain, "rows": rows})
+        cards.append({"slug": a.slug, "label": a.display_label, "chain": a.chain, "rows": rows})
     # wspólny = ten sam tytuł i rabat na wszystkich kontach Lidla; None przy jednym koncie (bez znaczników)
     lidl = [c for c in cards if c["chain"] == "lidl"]
     common = (

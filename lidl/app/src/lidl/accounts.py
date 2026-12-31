@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .client.auth import jwt_payload
+from .text import chain_label
 
 CHAINS = ("lidl", "biedronka", "kaufland")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
@@ -38,6 +39,11 @@ class Account:
     access_token: str | None = None
     refresh_token: str | None = None
     chain: str = "lidl"
+
+    @property
+    def display_label(self) -> str:
+        """Nazwa konta; poza Lidlem z siecią."""
+        return self.label if self.chain == "lidl" else f"{self.label} ({chain_label(self.chain)})"
 
     @property
     def connected(self) -> bool:

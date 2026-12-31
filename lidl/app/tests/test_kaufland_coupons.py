@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import time
+from dataclasses import replace
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -79,6 +80,7 @@ def test_adapter_returns_lidl_shape() -> None:
             "articleIds": ["k:5900000000017"],
             "isActivated": False,
             "channels": ["Store"],
+            "chain": "kaufland",
         }
     ]
     (parsed,) = parse_coupons(to_payload(_list(_coupon(status=1)), KEYS, NOW))
@@ -386,7 +388,8 @@ def test_effect_and_search_skip_kaufland_coupons(tmp_path: Path) -> None:
     history.save_coupons("osoba-3", parse_coupons(payload), "t1")
     assert history.activated_coupons(NOW) == []
     assert history.coupons_active(date(2026, 3, 1)) == []
-    history.save_coupons("osoba-1", parse_coupons(payload), "t1")
+    lidl = [replace(c, chain="lidl") for c in parse_coupons(payload)]
+    history.save_coupons("osoba-1", lidl, "t1")
     assert [c.account for c in history.activated_coupons(NOW)] == ["osoba-1"]
     assert len(history.coupons_active(date(2026, 3, 1))) == 1
     effect = history.coupon_effect(NOW.date())

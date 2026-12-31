@@ -58,8 +58,6 @@ def elapsed_ms(began: float) -> int:
 
 
 SCHEMA_VERSION = 19
-# konto należy do jednej sieci, więc sieć konta widać po jego paragonach
-_NOT_KAUFLAND = "account NOT IN (SELECT account FROM tickets WHERE chain = 'kaufland')"
 _PAIR_BACK_TO_PROPOSED = "SET status = 'proposed', lidl_art_id = NULL, source = 'ai', decided_at = NULL"
 FOREIGN_PARSER_VERSION = 1  # własna wersja szczegółów zagranicznych (PARSER_VERSION dotyczy tylko PL)
 CANDIDATE_MIN_PURCHASES = 3
@@ -255,6 +253,7 @@ CREATE TABLE IF NOT EXISTS coupons (
     article_ids TEXT NOT NULL DEFAULT '',
     gone_at TEXT,
     online INTEGER NOT NULL DEFAULT 0,
+    chain TEXT NOT NULL DEFAULT 'lidl',
     PRIMARY KEY (account, promotion_id)
 );
 CREATE TABLE IF NOT EXISTS ticket_raw (
@@ -998,9 +997,10 @@ class History:
         if has_tables and version < 17:
             self._migrate_v16(path)
         if has_tables and version < 18:
-            self._migrate_v17(path)
+            self._refetch_kaufland(path, ".pre-kaufland-dept")  # v18: działy alkoholi
         if has_tables and version < 19:
-            self._migrate_v18(path)
+            self._refetch_kaufland(path, ".pre-kaufland-itemno")  # v19: `itemno` do kuponów
+            self._add_coupon_chain()
         self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         self._bulk = False
         self._memo: dict[tuple[Any, ...], Any] = {}
@@ -1052,6 +1052,13 @@ class History:
                 "ALTER TABLE items ADD COLUMN promo TEXT NOT NULL DEFAULT ''",
             ):
                 self._db.execute(sql)
+
+    def _add_coupon_chain(self) -> None:
+        """v18 → v19: sieć kuponu (skuteczność i wyszukiwarka pomijają Kauflanda)."""
+        columns = {r[1] for r in self._db.execute("PRAGMA table_info(coupons)")}
+        if columns and "chain" not in columns:
+            with self._db:
+                self._db.execute("ALTER TABLE coupons ADD COLUMN chain TEXT NOT NULL DEFAULT 'lidl'")
 
     def _migrate_v3(self) -> None:
         """v3 → v4: archiwum kuponów — kody artykułów i znacznik zniknięcia z listy Lidla (E16)."""
@@ -1147,24 +1154,13 @@ class History:
         finally:
             dest.close()
 
-    def _migrate_v18(self, path: Path) -> None:
-        """v18 → v19: paragony Kauflanda pobierane ponownie (`itemno` do kuponów); kopia
-        `.pre-kaufland-itemno`."""
+    def _refetch_kaufland(self, path: Path, suffix: str) -> None:
+        """Paragony Kauflanda do ponownego pobrania (nowe pole w kopii); przedtem kopia bazy."""
         if not self._db.execute(
             "SELECT 1 FROM pragma_table_info('tickets') WHERE name = 'detail_version'"
         ).fetchone():
             return
-        self._backup(path, ".pre-kaufland-itemno")
-        with self._db:
-            self._db.execute("UPDATE tickets SET detail_version = 0 WHERE chain = 'kaufland'")
-
-    def _migrate_v17(self, path: Path) -> None:
-        """v17 → v18: paragony Kauflanda pobierane ponownie (działy alkoholi); kopia `.pre-kaufland-dept`."""
-        if not self._db.execute(
-            "SELECT 1 FROM pragma_table_info('tickets') WHERE name = 'detail_version'"
-        ).fetchone():
-            return
-        self._backup(path, ".pre-kaufland-dept")
+        self._backup(path, suffix)
         with self._db:
             self._db.execute("UPDATE tickets SET detail_version = 0 WHERE chain = 'kaufland'")
 
@@ -2054,7 +2050,8 @@ class History:
         with self._db:
             self._db.executemany(
                 "INSERT INTO coupons (account, promotion_id, coupon_id, title, discount, valid_from,"
-                " valid_to, activated, seen_at, article_ids, online) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                " valid_to, activated, seen_at, article_ids, online, chain)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
                 " ON CONFLICT (account, promotion_id) DO UPDATE SET coupon_id = excluded.coupon_id,"
                 " title = excluded.title, discount = excluded.discount, valid_from = excluded.valid_from,"
                 " valid_to = excluded.valid_to, activated = excluded.activated, seen_at = excluded.seen_at,"
@@ -2062,7 +2059,7 @@ class History:
                 [
                     (account, c.promotion_id, c.coupon_id, c.title, c.discount, c.valid_from.isoformat(),
                      c.valid_to.isoformat(), int(c.activated), seen_at, ",".join(c.article_ids),
-                     int(c.online))
+                     int(c.online), c.chain)
                     for c in coupons
                 ],
             )  # fmt: skip
@@ -2212,7 +2209,7 @@ class History:
         ważności ISO); bez powtórzeń, po tytule (E31.2, wyszukiwarka)."""
         rows = self._db.execute(
             "SELECT DISTINCT title, substr(valid_to, 1, 10) FROM coupons"
-            f" WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? AND {_NOT_KAUFLAND} ORDER BY title",
+            " WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? AND chain <> 'kaufland' ORDER BY title",
             (today.isoformat(),),
         )
         return [(title, valid_to) for title, valid_to in rows]
@@ -2286,7 +2283,7 @@ class History:
         out = []
         rows = self._db.execute(
             "SELECT account, title, discount, valid_from, valid_to, article_ids FROM coupons"
-            f" WHERE activated = 1 AND valid_to >= ? AND {_NOT_KAUFLAND} ORDER BY valid_to DESC, title",
+            " WHERE activated = 1 AND valid_to >= ? AND chain <> 'kaufland' ORDER BY valid_to DESC, title",
             (since.astimezone(UTC).isoformat() if since else "",),
         ).fetchall()
         for account, title, discount, valid_from, valid_to, codes in rows:

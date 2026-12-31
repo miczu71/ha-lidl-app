@@ -42,6 +42,7 @@ class Coupon:
     article_ids: tuple[str, ...]
     activated: bool
     online: bool = False  # tylko sklep internetowy (`channels` bez `Store`)
+    chain: str = "lidl"
 
 
 @dataclass(frozen=True)
@@ -108,6 +109,7 @@ def parse_coupons(payload: dict[str, Any]) -> list[Coupon]:
                     article_ids=tuple(str(a) for a in p.get("articleIds") or []),
                     activated=bool(p.get("isActivated")),
                     online="Store" not in (p.get("channels") or ["Store"]),
+                    chain=str(p.get("chain") or "lidl"),
                 )
             )
     return out

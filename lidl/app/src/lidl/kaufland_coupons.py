@@ -103,6 +103,7 @@ def to_payload(data: Any, item_keys: Mapping[str, Iterable[str]], now: datetime)
                 "articleIds": _article_ids(c, item_keys),
                 "isActivated": active,
                 "channels": ["Store"],
+                "chain": "kaufland",
             }
         )
     total = len(data["storeCoupons"]["coupons"])

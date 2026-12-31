@@ -520,10 +520,7 @@ def create_app(settings: Settings) -> FastAPI:
             started=state.started,
             version=__version__,
             run_time=settings.run_time,
-            accounts=[
-                (a.slug, f"{a.label} ({chain_label(a.chain)})" if a.chain != "lidl" else a.label, a.connected)
-                for a in accounts
-            ],
+            accounts=[(a.slug, a.display_label, a.connected) for a in accounts],
             events=history.events(datetime.now() - EVENTS_KEEP),
             progress={a.slug: sync.progress(a.slug) for a in accounts},
             daily_running=state.job.in_progress,
