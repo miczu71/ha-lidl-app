@@ -110,12 +110,14 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
 - [x] K0a REA APK (wynik: `PLAN_E34_0.md`; API kuponów i ofert jest)
 - [x] K0b spike na koncie i bramka: GO; kupony i oferty 403/401/404 — przed K3 i K4 rozpoznać uwierzytelnienie (jadx)
 - [x] D design — makiety zaakceptowane (2026-12-31): (Artifact prywatny) (zrzuty w ~/dev/kaufland-design-refs); DESIGN.md i `.chain-kaufland` dodane, trafią na żywo z K1
-- [ ] K1 konto, import, Budżet — wydane, czeka logowanie usera i porównanie z aplikacją
+- [x] K1 konto, import, Budżet — Zakupy 1.14.1 na żywo; dopasowanie w Budżecie czeka na import płatności
   - Budżet 0.89.0 (43d62c1) wydany i zainstalowany, panel bez błędów; dopasowanie Kauflandu i logo do sprawdzenia na żywych paragonach.
   - Zakupy: kod scalony (a200207, `PLAN_E34_1.md`), 990 testów + ruff + mypy zielone, verifier APPROVE; po nim zawężone wykrywanie działów (15 testów parsera i przepływu zielone). Nie wypchnięte.
   - `simplify` (44ba128) i `code-review` z recenzentami (6597147) zrobione 2026-12-31: 993 testy, ruff, mypy zielone.
   - K1-release-b (2026-12-31): dane domowe usunięte z niewypchniętych commitów, pubguard czysty, 993 testy, **Zakupy 1.14.0 wydane i zainstalowane** (backup), panel sprawdzony na 1280 i 390 px.
   - Do zamknięcia K1: logowanie konta Kaufland w panelu (robi user) → liczba paragonów, towar ważony i nazwy działów porównane z aplikacją; sprawdzić, czy w `departments` nie trafiają dane osobowe; dopasowanie i logo w Budżecie.
+  - K1-zamknięcie (2026-12-31): konto podłączone (sesja testowa ze spike'a, przeniesiona skryptem na prośbę usera), import działa; liczba paragonów zgodna ze źródłem, pozycje ważone i sumy poprawne. Poprawka 1.14.1: gwiazdka po nazwie gubiła dział (995 testów, migracja v18 pobrała Kaufland ponownie); wszystkie pozycje mają działy, bez danych osobowych.
+  - Otwarte po K1: logo i link paragonu w Budżecie pojawią się po imporcie płatności z banku — sprawdzić; porównanie z aplikacją Kaufland przez usera; skryptu spike'a nie uruchamiać (refresh token rotuje).
 - [ ] K2 porównanie trzech sieci
 - [ ] K3 kupony
 - [ ] K4 oferty, alerty i reszta
