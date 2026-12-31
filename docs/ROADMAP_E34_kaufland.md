@@ -127,7 +127,11 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
 - [x] K3 kupony — **Zakupy 1.16.0 i 1.16.1 wydane i zainstalowane** 2026-12-31 (backup), `PLAN_E34_3.md`; migracja v19 na żywo, panel bez błędów w konsoli (1.16.0), układ 390/1280 px po 1.16.1 sprawdzony renderem HTML i CSS z add-onu (wtyczka przeglądarki wylogowana z HA).
   - **Checkpoint zaliczony 2026-12-31:** usera aktywacja z panelu działa (39 kuponów pobranych ręcznie z kontenera, bez aktywacji). Dalej: automat za opcją. Zgłoszenie usera: ekran „Kupony” ma mieć u góry sklepy (Lidl, Biedronka, Kaufland), niżej tylko podział na osoby.
   - Po review bez poprawki: liczba pominiętych (nieczytelnych) kuponów nie trafia do dziennika; brak testów na odrzucenie nietypowego `gcn`, „failed” po błędzie fatalnym i push obserwowanych Lidl + Kaufland.
-- [ ] K3u kupony według sklepów (`PLAN_E34_3u.md`, układ zaakceptowany 31.12) — wdrożenie i wydanie; automat Kauflanda nadal czeka na decyzję usera
+- [x] K3u kupony według sklepów — **Zakupy 1.17.0 wydane i zainstalowane** 2026-12-31 (backup), `PLAN_E34_3u.md`; 1067 testów, ruff, mypy zielone, pubguard 0 oflagowanych.
+  - Na żywo `/kupony` i `/kaufland` 1280 i 390 px: konsola bez błędów, bez poziomego przewijania; „Aktywuj” nie klikane.
+  - Automat Kauflanda nadal czeka na decyzję usera. API daje adres zdjęcia kuponu (`productImage`), nieużywany.
+  - Do K4: powiadomienie o obserwowanym kuponie Kauflanda otwiera stronę Lidla (wzorzec głębokiego linku w `base.html` nie ma `/kaufland`).
+  - Sprzed K3u, poza zakresem: „Kupony pojawią się po pierwszym sprawdzeniu” także po udanym sprawdzeniu bez darmowych kuponów; `#kupony-<konto>` nie otwiera zakładki przy pełnym wczytaniu strony z 2+ kontami.
 - [ ] K4 oferty, alerty i reszta
 
 Rozpoznane już otwarte klienty: https://github.com/shinzo13/kaufland-cli i https://github.com/BlackDark/kaufland-api.
