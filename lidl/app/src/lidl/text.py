@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from datetime import date, datetime, timedelta
 
@@ -19,11 +20,26 @@ _IN_MONTH = [
 # sieci w kolejności wyświetlania: nazwa i miejscownik („zostawiliśmy w Biedronce”)
 CHAIN_LABELS = {"lidl": "Lidl", "biedronka": "Biedronka", "kaufland": "Kaufland"}
 CHAIN_WHERE = {"lidl": "w Lidlu", "biedronka": "w Biedronce", "kaufland": "w Kauflandzie"}
+OTHER_CHAINS = ("biedronka", "kaufland")  # sieci porównywane z Lidlem
+CHAIN_OF = {"biedronka": "Biedronki", "kaufland": "Kauflanda"}  # dopełniacz: „produkty Biedronki”
+EAN_RE = re.compile(r"\d{8,14}")
+_PREFIX_CHAIN = {"b:": "biedronka", "k:": "kaufland"}  # reszta: Lidl
+
+
+def chain_of_code(art_id: str) -> str:
+    """Sieć produktu po przedrostku kodu."""
+    return _PREFIX_CHAIN.get(art_id[:2], "lidl")
+
+
+def ean_of(art_id: str) -> str | None:
+    """EAN z kodu `b:<EAN>` / `k:<EAN>` / `n:<EAN>`; nazwy zastępcze (`b:<nazwa>`) nie są EAN-em."""
+    code = art_id[2:] if art_id[:2] in ("b:", "k:", "n:") else ""
+    return code if EAN_RE.fullmatch(code) else None
 
 
 def can_compare(chains: set[str]) -> bool:
     """Strona „Sieci” porównuje inne sieci z Lidlem: potrzebny Lidl i Biedronka albo Kaufland."""
-    return "lidl" in chains and bool(chains & {"biedronka", "kaufland"})
+    return "lidl" in chains and bool(chains & set(OTHER_CHAINS))
 
 
 def chain_label(chain: str) -> str:

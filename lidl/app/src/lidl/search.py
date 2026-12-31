@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import re
 import time
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
@@ -15,10 +14,7 @@ from typing import Any, Protocol
 
 from .history import History
 from .promotions import Promotion
-from .text import _fold, matches
-
-EAN_RE = re.compile(r"\d{8,14}")
-_PREFIX_CHAIN = {"b:": "biedronka", "k:": "kaufland"}  # reszta: Lidl
+from .text import _fold, chain_of_code, ean_of, matches
 
 
 @dataclass(frozen=True)
@@ -38,12 +34,6 @@ class SearchHit:
 
 class _ProductSearch(Protocol):
     async def product_search(self, query: str) -> list[dict[str, Any]]: ...
-
-
-def ean_of(art_id: str) -> str | None:
-    """EAN z kodu `b:<EAN>` / `k:<EAN>` / `n:<EAN>`; nazwy zastępcze (`b:<nazwa>`) nie są EAN-em."""
-    code = art_id[2:] if art_id[:2] in ("b:", "k:", "n:") else ""
-    return code if EAN_RE.fullmatch(code) else None
 
 
 def _active(start: str | None, end: str | None, today: date) -> bool:
@@ -76,7 +66,7 @@ def search_all(
         bought.append(
             SearchHit(
                 kind="bought",
-                chain=_PREFIX_CHAIN.get(p.art_id[:2], "lidl"),
+                chain=chain_of_code(p.art_id),
                 name=p.name,
                 key=p.art_id,
                 ean=ean_of(p.art_id),

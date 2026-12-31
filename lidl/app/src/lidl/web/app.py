@@ -47,15 +47,17 @@ from lidl.leaflet import LeafletRunner
 from lidl.promotions import PromotionRunner
 from lidl.receipt import parse_detail
 from lidl.rewards import RewardsRunner
-from lidl.search import EAN_RE, BiedronkaSearchCache, ean_of, search_all
+from lidl.search import BiedronkaSearchCache, search_all
 from lidl.service import LidlService
 from lidl.settings import COUNTRY, Settings
 from lidl.sync import HistorySync
 from lidl.text import (
     CHAIN_LABELS,
+    EAN_RE,
     can_compare,
     chain_label,
     count_text,
+    ean_of,
     fmt_date,
     fmt_time_day_month,
     matches,

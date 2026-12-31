@@ -8,8 +8,8 @@ from typing import Any
 
 from lidl.dates import parse_date
 from lidl.history import History
-from lidl.search import SearchHit, ean_of
-from lidl.text import CHAIN_LABELS, fmt_day_month, fmt_pln
+from lidl.search import SearchHit
+from lidl.text import CHAIN_LABELS, ean_of, fmt_day_month, fmt_pln
 
 LIDL_CODE_RE = re.compile(r"\d{7}")
 

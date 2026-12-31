@@ -40,7 +40,7 @@ from .savings import (
     promo_group,
     split_promo,
 )
-from .text import CHAIN_LABELS, matches, month_bounds
+from .text import CHAIN_LABELS, OTHER_CHAINS, ean_of, matches, month_bounds
 
 if TYPE_CHECKING:
     from .coupons import Coupon
@@ -2446,17 +2446,20 @@ class History:
         """Produkty Biedronki i Kauflanda z 365 dni bez wiersza `chain_pairs`: (kod, ostatnia nazwa),
         od największego wydatku (łącznie dla obu sieci)."""
         done = {a for (a,) in self._db.execute("SELECT b_art_id FROM chain_pairs")}
-        items = [c for chain in ("biedronka", "kaufland") for c in self.chain_catalog(chain, limit=10**6)]
-        items.sort(key=lambda c: (-c.spend, c.art_id))
+        items = sorted(self.other_catalog(), key=lambda c: (-c.spend, c.art_id))
         return [(c.art_id, c.name) for c in items if c.art_id not in done]
+
+    def other_catalog(self) -> list[CatalogItem]:
+        """Katalogi produktów spoza Lidla (Biedronka i Kaufland), sklejone."""
+        return [c for chain in OTHER_CHAINS for c in self.chain_catalog(chain, limit=10**6)]
 
     def ean_matches(self, b_ids: Iterable[str]) -> dict[str, str]:
         """`b:<EAN>` / `k:<EAN>` → kod Lidla (po moście), gdy Lidl ma `n:<EAN>`; EAN to 8–14 cyfr."""
         resolve = self._resolver()
         out: dict[str, str] = {}
         for b_id in b_ids:
-            ean = b_id[2:] if b_id.startswith(("b:", "k:")) else ""
-            if not (ean.isdigit() and 8 <= len(ean) <= 14):
+            ean = ean_of(b_id)
+            if ean is None:
                 continue
             row = self._db.execute(
                 "SELECT name FROM items WHERE art_id = ? ORDER BY ticket_id DESC LIMIT 1", (f"n:{ean}",)

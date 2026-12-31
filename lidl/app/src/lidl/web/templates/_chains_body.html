@@ -39,7 +39,7 @@
     {% if comparison.no_price %}
     <p class="meta"><strong>Bez ceny</strong></p>
     {% for m in comparison.no_price %}
-    <div class="row2"><span><strong>{{ m.name }}</strong> <span class="meta">→ {{ m.lidl_name }} · brak zakupów w ciągu 12 miesięcy w jednej z sieci</span></span></div>
+    <div class="row2"><span><strong>{{ m.name }}</strong> <span class="meta">→ {{ m.lidl_name }} · {{ m.reason }}</span></span></div>
     {% endfor %}
     {% endif %}
     {% endif %}
