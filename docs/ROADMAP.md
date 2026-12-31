@@ -350,6 +350,8 @@ logowanie), jakość dopasowań nazw skróconych. Awaryjnie: analiza aplikacji (
 Tokeny sesji są w `/data/accounts/` i wchodzą do kopii zapasowych add-onu — kopie traktować jak dane poufne
 (unieważnienie: wylogowanie urządzeń / zmiana hasła w Lidl Plus).
 
+- **E34 Kaufland, pełna parzystość z Lidlem, paragony w Budżecie** (wywiad 2026-12-31, `docs/ROADMAP_E34_kaufland.md`;
+  w toku: K0 spike). Ma pierwszeństwo przed E33.
 - **E33 Rossmann (kolejna sieć po Lidlu i Biedronce)** (wywiad 2026-12-15, plan `docs/PLAN_E33_rossmann.md`; **w toku: E33.0 spike**):
   wybór na podstawie wydatków z Budżetu.
   Zakres tylko spike z bramką; dalsze etapy po wyniku i osobnej decyzji usera.
