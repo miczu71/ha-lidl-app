@@ -107,7 +107,7 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
 ## Stan
 
 - [x] Wywiad, próby bez konta, plan zatwierdzony (2026-12-31).
-- [ ] K0a REA APK
+- [x] K0a REA APK (wynik: `PLAN_E34_0.md`; API kuponów i ofert jest)
 - [ ] K0b spike na koncie i bramka
 - [ ] D design
 - [ ] K1 konto, import, Budżet
