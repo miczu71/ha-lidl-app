@@ -118,7 +118,10 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
   - Do zamknięcia K1: logowanie konta Kaufland w panelu (robi user) → liczba paragonów, towar ważony i nazwy działów porównane z aplikacją; sprawdzić, czy w `departments` nie trafiają dane osobowe; dopasowanie i logo w Budżecie.
   - K1-zamknięcie (2026-12-31): konto podłączone (sesja testowa ze spike'a, przeniesiona skryptem na prośbę usera), import działa; liczba paragonów zgodna ze źródłem, pozycje ważone i sumy poprawne. Poprawka 1.14.1: gwiazdka po nazwie gubiła dział (995 testów, migracja v18 pobrała Kaufland ponownie); wszystkie pozycje mają działy, bez danych osobowych.
   - Otwarte po K1: logo i link paragonu w Budżecie pojawią się po imporcie płatności z banku — sprawdzić; porównanie z aplikacją Kaufland przez usera; skryptu spike'a nie uruchamiać (refresh token rotuje).
-- [ ] K2 porównanie trzech sieci
+- [ ] K2 porównanie trzech sieci — kod scalony (10eddbc, `PLAN_E34_2.md`), czeka przegląd i wydanie 1.15.0
+  - Lidl jako oś, bez migracji (kody `k:` w `chain_pairs`). 1007 testów + ruff + mypy zielone, verifier APPROVE; przy samej Biedronce i parach 1:1 kwoty bez zmian.
+  - Do zrobienia: `simplify` → `code-review` z recenzentami → `release` → `/sieci` na 1280 i 390 px (tabela ma do 6 kolumn).
+  - Znalezione, sprzed K2, poza zakresem: `shelf_prices.py:59` porównuje `b:<EAN>` z wzorcem samych cyfr, więc produkty z par nie trafiają do odczytu cen półkowych.
 - [ ] K3 kupony
 - [ ] K4 oferty, alerty i reszta
 
