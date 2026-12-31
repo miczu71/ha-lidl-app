@@ -113,7 +113,8 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
 - [ ] K1 konto, import, Budżet — kod gotowy, zostaje wydanie Zakupów (K1-release)
   - Budżet 0.89.0 (43d62c1) wydany i zainstalowany, panel bez błędów; dopasowanie Kauflandu i logo do sprawdzenia na żywych paragonach.
   - Zakupy: kod scalony (a200207, `PLAN_E34_1.md`), 990 testów + ruff + mypy zielone, verifier APPROVE; po nim zawężone wykrywanie działów (15 testów parsera i przepływu zielone). Nie wypchnięte.
-  - Do zrobienia: `simplify` → `code-review` → `release` 1.14.0 → logowanie usera → liczba paragonów, towar ważony i nazwy działów porównane z aplikacją.
+  - `simplify` (44ba128) i `code-review` z recenzentami (6597147) zrobione 2026-12-31: 993 testy, ruff, mypy zielone.
+  - Do zrobienia (K1-release-b): usunąć dane domowe z dokumentów niewypchniętych commitów → pubguard → `release` 1.14.0 → logowanie usera → liczba paragonów, towar ważony i nazwy działów porównane z aplikacją.
 - [ ] K2 porównanie trzech sieci
 - [ ] K3 kupony
 - [ ] K4 oferty, alerty i reszta
