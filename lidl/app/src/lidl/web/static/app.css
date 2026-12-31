@@ -30,6 +30,7 @@
   --blue-soft: #c2dfff;
   --blue-wash: #f0f7ff;
   --red-deep: #ad080f;
+  --kl-red: #d20a14; /* akcent Kauflanda */
   --green: #00a170;
   --green-deep: #00704e;
   --amber: #ffc400;
@@ -610,12 +611,12 @@ a.st:hover .st__name { color: var(--blue); text-decoration: underline; text-unde
 .chain-tag--biedronka { --chain-dot: #d6192c; }
 .chain-tag--lidl { --chain-dot: #0050aa; }
 /* Kaufland: pusty kwadrat zamiast kropki, bo czerwień jest zbyt bliska biedronkowej, żeby rozróżniać samym kolorem. */
-.chain-tag--kaufland::before { width: 10px; height: 10px; border-radius: 1px; background: none; border: 2.5px solid #d20a14; }
+.chain-tag--kaufland::before { width: 10px; height: 10px; border-radius: 1px; background: none; border: 2.5px solid var(--kl-red); }
 /* Kaufland (E34 D): jasny styl, czerwony akcent; docs/DESIGN.md „Kaufland”. Rollback: usunąć ten blok. */
 .chain-kaufland {
   --ink: #2f3033;
   --ink-muted: #636569;
-  --blue: #d20a14; /* rola „akcent interaktywny” */
+  --blue: var(--kl-red); /* rola „akcent interaktywny” */
   --blue-deep: #9e0710;
   --blue-soft: #f8d0d2;
   --blue-wash: #fdeeee;
@@ -623,7 +624,7 @@ a.st:hover .st__name { color: var(--blue); text-decoration: underline; text-unde
   --kl-today: #a84309; /* „Tylko dzisiaj” */
   color: var(--ink);
 }
-.ds-chip--on[data-chain="kaufland"] { background: #d20a14; border-color: #d20a14; }
+.ds-chip--on[data-chain="kaufland"] { background: var(--kl-red); border-color: var(--kl-red); }
 /* Kupony Kauflanda (E34 K3u): każdy kupon to karta, niebieska plakietka rabatu, przycisk na całą szerokość. */
 .kl-list { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: grid; gap: var(--space-3); }
 .kl-cp { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4); border: 1.5px solid var(--line); border-radius: var(--radius-lg); background: var(--surface); scroll-margin-top: var(--space-5); }

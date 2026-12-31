@@ -53,7 +53,7 @@
     </nav>
     {% if menu_ns.menu_subs | length > 1 %}<nav class="nav" aria-label="Sekcje">
       {% for key, label, _ in menu_ns.menu_subs %}
-      <a class="ds-chip{% if section == key %} ds-chip--on{% endif %}" href="{{ base }}/{{ key }}"{% if key == "kaufland" %} data-chain="kaufland"{% endif %}{% if section == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "status" and alert %}<span class="dot" aria-hidden="true"></span><span class="vh"> — wymaga działania</span>{% endif %}</a>
+      <a class="ds-chip{% if section == key %} ds-chip--on{% endif %}" href="{{ base }}/{{ key }}" data-chain="{{ key }}"{% if section == key %} aria-current="page"{% endif %}>{{ label }}{% if key == "status" and alert %}<span class="dot" aria-hidden="true"></span><span class="vh"> — wymaga działania</span>{% endif %}</a>
       {% endfor %}
     </nav>{% endif %}{% endif %}
     {% block main %}{% endblock %}

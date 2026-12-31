@@ -1187,8 +1187,11 @@ def create_app(settings: Settings) -> FastAPI:
             await request.app.state.runner.activate_one(slug, promotion_id)
         except LidlPlusError as err:
             log.warning("Ręczna aktywacja kuponu na koncie %s nieudana: %s", slug, err)
-        kaufland = any(a.slug == slug and a.chain == "kaufland" for a in service(request).store.list())
-        return go(request, f"/{'kaufland' if kaufland else 'kupony'}#kupony-{quote(slug)}")
+        try:
+            chain = service(request).store.get(slug).chain
+        except KeyError:  # konto usunięte w międzyczasie
+            chain = "lidl"
+        return go(request, f"/{'kaufland' if chain == 'kaufland' else 'kupony'}#kupony-{quote(slug)}")
 
     def toggled(request: Request, art_id: str) -> Response:
         """Po gwiazdce/przełączniku: htmx dostaje sam wiersz i liczniki (E22.3), bez JS — powrót na listę."""
