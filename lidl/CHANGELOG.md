@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.16.1
+
+- Zakładka „Kupony”: na wąskim ekranie karty kont układają się w kilka rzędów i nazwy z siecią nie nachodzą na siebie.
+
 ## 1.16.0
 
 - Kupony Kauflanda w zakładce „Kupony”: karta konta pokazuje je raz dziennie (przy porannym przebiegu), a kupony na produkty, które były na paragonach, stoją na górze ze znacznikiem „kupujesz”.
