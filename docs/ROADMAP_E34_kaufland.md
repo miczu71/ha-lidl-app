@@ -129,9 +129,12 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
   - Po review bez poprawki: liczba pominiętych (nieczytelnych) kuponów nie trafia do dziennika; brak testów na odrzucenie nietypowego `gcn`, „failed” po błędzie fatalnym i push obserwowanych Lidl + Kaufland.
 - [x] K3u kupony według sklepów — **Zakupy 1.17.0 wydane i zainstalowane** 2026-12-31 (backup), `PLAN_E34_3u.md`; 1067 testów, ruff, mypy zielone, pubguard 0 oflagowanych.
   - Na żywo `/kupony` i `/kaufland` 1280 i 390 px: konsola bez błędów, bez poziomego przewijania; „Aktywuj” nie klikane.
-  - Automat Kauflanda nadal czeka na decyzję usera. API daje adres zdjęcia kuponu (`productImage`), nieużywany.
+  - Decyzja usera 31.12: w Kauflandzie nic nie aktywuje się automatycznie (automat w Lidlu bez zmian). API daje adres zdjęcia kuponu (`productImage`), nieużywany.
   - Do K4: powiadomienie o obserwowanym kuponie Kauflanda otwiera stronę Lidla (wzorzec głębokiego linku w `base.html` nie ma `/kaufland`).
   - Sprzed K3u, poza zakresem: „Kupony pojawią się po pierwszym sprawdzeniu” także po udanym sprawdzeniu bez darmowych kuponów; `#kupony-<konto>` nie otwiera zakładki przy pełnym wczytaniu strony z 2+ kontami.
-- [ ] K4 oferty, alerty i reszta
+- [x] K4 oferty, alerty i reszta — **Zakupy 1.18.0 wydane i zainstalowane** 2026-12-31 (backup), `PLAN_E34_4.md`; 1081 testów, ruff, mypy zielone, pubguard 0 oflagowanych. **Roadmapa E34 zamknięta.**
+  - Na żywo: oferta Kauflanda dała 1 promocję na produkt z paragonów (log); wyszukiwarka 390 px pokazuje kupony Kauflanda, konsola bez błędów. Automatu aktywacji kuponów Kauflanda nie ma (decyzja usera).
+  - Pominięte (brak działającego źródła): nagrody, dostępność, ceny półkowe poza ofertą tygodnia.
+  - Otwarte: push o promocji Kauflanda otwiera zakładkę z samymi kuponami; kod sklepu inny niż `PL<4 cyfry>` wyłącza ofertę bez wpisu w logu; brak gwiazdki przy promocji Kauflanda w wyszukiwarce; brak testu `DailyJob` dla `path="/kaufland"`.
 
 Rozpoznane już otwarte klienty: https://github.com/shinzo13/kaufland-cli i https://github.com/BlackDark/kaufland-api.

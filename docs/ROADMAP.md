@@ -351,7 +351,7 @@ Tokeny sesji są w `/data/accounts/` i wchodzą do kopii zapasowych add-onu — 
 (unieważnienie: wylogowanie urządzeń / zmiana hasła w Lidl Plus).
 
 - **E34 Kaufland, pełna parzystość z Lidlem, paragony w Budżecie** (wywiad 2026-12-31, `docs/ROADMAP_E34_kaufland.md`;
-  K1 i K2 na żywo jako Zakupy 1.15.0, przed nami K3 kupony i K4 oferty). Ma pierwszeństwo przed E33.
+  **zamknięte**: K1–K4 na żywo jako Zakupy 1.18.0; w Kauflandzie bez automatu aktywacji kuponów).
 - **E33 Rossmann (kolejna sieć po Lidlu i Biedronce)** (wywiad 2026-12-15, plan `docs/PLAN_E33_rossmann.md`; **w toku: E33.0 spike**):
   wybór na podstawie wydatków z Budżetu.
   Zakres tylko spike z bramką; dalsze etapy po wyniku i osobnej decyzji usera.
