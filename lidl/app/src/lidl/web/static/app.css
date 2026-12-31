@@ -544,6 +544,7 @@ a.st:hover .st__name { color: var(--blue); text-decoration: underline; text-unde
 .mt th { text-align: left; color: var(--ink-muted); font-weight: 600; padding: 0 var(--space-2) var(--space-2) 0; }
 .mt td { padding: var(--space-2) var(--space-2) var(--space-2) 0; border-top: 1.5px solid var(--line); overflow-wrap: anywhere; }
 .mt .r { text-align: right; }
+.mt .chain-tag { white-space: nowrap; }
 .mt-scroll { overflow-x: auto; }
 .mt-scroll .mt { min-width: 36rem; }
 .nav--small .ds-chip { min-height: 36px; padding: 0 var(--space-3); }
