@@ -334,7 +334,7 @@ def create_app(settings: Settings) -> FastAPI:
     def render(request: Request, name: str, status_code: int = 200, **ctx: Any) -> Response:
         alert = bool(getattr(request.app.state, "problems", None))  # kropka przy zakładce Status (E23.3)
         chains_present = request.app.state.history.has_chains()
-        multi_chain = {"lidl", "biedronka"} <= chains_present  # chip „Sieci” (E28.4.2)
+        multi_chain = can_compare(chains_present)  # chip „Sieci” (E28.4.2)
         return templates.TemplateResponse(
             request,
             name,

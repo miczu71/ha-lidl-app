@@ -7,6 +7,7 @@ równoległy refresh użyje już unieważnionego tokenu. Stąd blokada per konto
 from __future__ import annotations
 
 import asyncio
+import logging
 from typing import Any
 
 import aiohttp
@@ -19,10 +20,12 @@ from .client.biedronka import auth_code_from_redirect as biedronka_code
 from .client.exceptions import LidlPlusAuthError, LidlPlusError
 from .client.kaufland import KauflandApi, KauflandLogin
 from .client.kaufland import auth_code_from_redirect as kaufland_code
-from .receipt_kaufland import money
+from .receipt_kaufland import is_complete, money, store_code
 from .settings import COUNTRY, LANGUAGE
 
 BIEDRONKA_FRESH_PAGES = 20  # limit stron listy świeżych zakupów
+log = logging.getLogger(__name__)
+
 BIEDRONKA_ARCHIVE_PAGES = 50  # limit stron archiwum
 CODE_FROM = {"biedronka": biedronka_code, "kaufland": kaufland_code}  # reszta: Lidl
 COUNTRY_LANGUAGE = {"PL": LANGUAGE, "CZ": "cs-CZ", "IT": "it-IT"}  # reszta: en-GB
@@ -163,9 +166,10 @@ class LidlService:
                 return await api.transaction_details(ticket_id.removeprefix("b:"))
             if isinstance(api, KauflandApi):
                 key = ticket_id.removeprefix("k:")
-                found = self._receipts.get(slug, {}).get(key)
-                if found is None:
-                    found = (await self._kaufland_receipts(slug, api)).get(key)
+                receipts = self._receipts.get(slug)
+                if receipts is None:  # po restarcie; brak na pobranej liście to 404, bez ponownego pobierania
+                    receipts = await self._kaufland_receipts(slug, api)
+                found = receipts.get(key)
                 if found is None:
                     raise LidlPlusError("http_404", status=404)
                 return found
@@ -173,7 +177,11 @@ class LidlService:
 
     async def _kaufland_receipts(self, slug: str, api: KauflandApi) -> dict[str, dict[str, Any]]:
         rows = await api.transactions()
-        found = {str(r["id"]): r for r in rows if r.get("id") is not None and r.get("timestamp")}
+        found = {str(r["id"]): r for r in rows if is_complete(r)}
+        if len(found) < len(rows):
+            log.warning("Kaufland: pominięto %d niepełnych paragonów z %d", len(rows) - len(found), len(rows))
+            if not found:
+                raise LidlPlusError("bad_shape")
         self._receipts[slug] = found
         return found
 
@@ -233,6 +241,6 @@ def _kaufland_row(receipt: dict[str, Any]) -> dict[str, Any]:
         "totalAmount": money(receipt.get("sum")),
         "savings": money(receipt.get("saving")),
         "couponsUsedCount": 0,
-        "storeCode": str(store.get("id") or "") or None if isinstance(store, dict) else None,
+        "storeCode": store_code(store) or None,
         "articlesCount": -1,
     }

@@ -60,7 +60,7 @@ async def test_service_lists_once_and_serves_receipts_from_memory(
                 "totalAmount": 40.0,
                 "savings": 2.08,
                 "couponsUsedCount": 0,
-                "storeCode": "XX0001",
+                "storeCode": "k:XX0001",
                 "articlesCount": -1,
             }
         ]
@@ -71,10 +71,9 @@ async def test_service_lists_once_and_serves_receipts_from_memory(
         api = _FakeKaufland.instances[0]
         assert api.calls == ["all"]
         _FakeKaufland.rows = [receipt(), receipt("R2")]
-        assert (await svc.ticket(slug, "k:R2"))["id"] == "R2"
         with pytest.raises(LidlPlusError) as err:
-            await svc.ticket(slug, "k:brak")
-        assert err.value.status == 404
+            await svc.ticket(slug, "k:R2")  # brak na pobranej liście: bez ponownego pobierania
+        assert err.value.status == 404 and api.calls == ["all"]
         await svc.check(slug)
         assert api.calls[-1] == "ping"
 
@@ -201,3 +200,40 @@ def test_panel_filter_receipt_departments_and_points(client: TestClient) -> None
     # Lidl i Kaufland to nie para do porównania (K2)
     assert client.get("/sieci").status_code == 404 and 'href="/sieci"' not in client.get("/rytm").text
     assert "Kaufland" in client.get("/rytm").text
+
+
+async def test_receipt_gone_from_source_keeps_saved_items(tmp_path: Path) -> None:
+    history = History(tmp_path / "h.db")
+    source = await _imported(history)
+    detail = history.ticket("k:R1")
+    assert detail is not None
+    history._db.execute("UPDATE tickets SET detail_version = 0")
+
+    async def gone(slug: str, ticket_id: str, country: str = "PL") -> dict[str, Any]:
+        raise LidlPlusError("http_404", status=404)
+
+    source.ticket = gone  # type: ignore[method-assign]
+    sync = HistorySync(source, history, pause=0, chain_of=lambda _: "kaufland")
+    await sync.import_account("osoba-3", full=True)
+    after = history.ticket("k:R1")
+    assert after is not None and after.lines == detail.lines
+    assert history.pending_details("osoba-3") == []
+
+
+async def test_main_store_counts_only_lidl_receipts(tmp_path: Path) -> None:
+    history = History(tmp_path / "h.db")
+    await _imported(history)
+    history._db.execute("UPDATE tickets SET store_code = 'k:PL0001'")
+    assert history.main_store(today=date(2026, 3, 5)) is None
+
+
+async def test_receipts_without_amounts_are_an_error_not_zero(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    async with aiohttp.ClientSession() as session:
+        svc, slug = _service(tmp_path, monkeypatch, session)
+        broken = receipt()
+        del broken["sum"]
+        _FakeKaufland.rows = [broken]
+        with pytest.raises(LidlPlusError, match="bad_shape"):
+            await svc.tickets(slug, 0)

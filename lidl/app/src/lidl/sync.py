@@ -239,6 +239,8 @@ class HistorySync:
                         if is_fatal(err):
                             raise
                         skipped += 1
+                        if err.status == 404 and self._history.keep_details(ticket_id):
+                            continue
                         if (
                             not quiet
                         ):  # godzinny przebieg: świeży paragon bywa jeszcze niegotowy — zostaje w kolejce

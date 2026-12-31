@@ -1362,6 +1362,16 @@ class History:
         )
         return [r[0] for r in rows]
 
+    def keep_details(self, ticket_id: str) -> bool:
+        """Źródło nie oddaje już pobranego paragonu: zostają zapisane pozycje, a paragon schodzi z kolejki.
+        False, gdy pozycji jeszcze nigdy nie pobrano."""
+        with self._db:
+            done = self._db.execute(
+                "UPDATE tickets SET detail_version = ? WHERE id = ? AND detail_fetched = 1",
+                (PARSER_VERSION, ticket_id),
+            )
+        return done.rowcount > 0
+
     def pending_foreign_details(self, account: str, countries: tuple[str, ...]) -> list[tuple[str, str]]:
         """Zagraniczne paragony (id, kraj) z podanych krajów bez pozycji albo zapisane starszym parserem
         zagranicznym; kraj usunięty z `extra_countries` nie jest już odpytywany."""
@@ -1498,7 +1508,9 @@ class History:
         merges = dict(self._db.execute("SELECT old, new FROM merges").fetchall())
         names: dict[str, set[str]] = {}
         for art_id, name in self._db.execute(
-            "SELECT DISTINCT art_id, name FROM items WHERE art_id NOT LIKE 'n:%'"
+            # tylko kody Lidla: `n:` to stare paragony, `b:`/`k:` to inne sieci
+            "SELECT DISTINCT art_id, name FROM items"
+            " WHERE art_id NOT LIKE 'n:%' AND art_id NOT LIKE 'b:%' AND art_id NOT LIKE 'k:%'"
         ):
             names.setdefault(_norm(name), set()).add(art_id)
         unique = {n: next(iter(ids)) for n, ids in names.items() if len(ids) == 1}
@@ -2035,7 +2047,8 @@ class History:
     def main_store(self, today: date | None = None) -> str | None:
         """Sklep z największą liczbą paragonów w ostatnich 365 dniach (kod jak `PL0001`)."""
         row = self._db.execute(
-            "SELECT store_code FROM tickets WHERE store_code IS NOT NULL AND country = 'PL' AND day >= ?"
+            "SELECT store_code FROM tickets WHERE store_code IS NOT NULL AND chain = 'lidl'"
+            " AND country = 'PL' AND day >= ?"
             " GROUP BY store_code ORDER BY COUNT(*) DESC LIMIT 1",
             (_year_ago(today).isoformat(),),
         ).fetchone()

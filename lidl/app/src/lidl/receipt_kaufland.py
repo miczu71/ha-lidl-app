@@ -30,6 +30,22 @@ def money(value: Any) -> float:
     return round(_num(value) / 100, 2)
 
 
+def is_complete(receipt: dict[str, Any]) -> bool:
+    """Ma id, datę i liczbowe kwoty; bez tego brak pola w API dałby po cichu paragon za 0 zł."""
+    amounts = [receipt.get("sum"), *(p.get("total") for p in _positions(receipt, "positions"))]
+    return (
+        receipt.get("id") is not None
+        and bool(receipt.get("timestamp"))
+        and all(isinstance(a, int | float) for a in amounts)
+    )
+
+
+def store_code(store: Any) -> str:
+    """Kod sklepu z przedrostkiem: Kaufland numeruje jak Lidl (`PL1234`), a sklepy grupujemy po kodzie."""
+    number = str(store.get("id") or "").strip() if isinstance(store, dict) else ""
+    return f"k:{number}" if number else ""
+
+
 def _positions(receipt: dict[str, Any], key: str) -> list[dict[str, Any]]:
     value = receipt.get(key)
     return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
@@ -151,7 +167,7 @@ def parse_kaufland(receipt: dict[str, Any]) -> ParsedReceipt:
                 ReceiptItem(
                     art_id=f"k:{gtin or name.lower()}",
                     name=name,
-                    quantity=sign * quantity,
+                    quantity=sign * abs(quantity),
                     unit_price=unit_price,
                     total=total,
                     discount=discount,
@@ -165,7 +181,7 @@ def parse_kaufland(receipt: dict[str, Any]) -> ParsedReceipt:
     raw_store = receipt.get("store")
     store: dict[str, Any] = raw_store if isinstance(raw_store, dict) else {}
     parsed.store = {
-        "code": str(store.get("id") or "").strip(),
+        "code": store_code(store),
         "name": str(store.get("name") or "").strip(),
         "address": str(store.get("street") or "").strip(),
         "postal": "",

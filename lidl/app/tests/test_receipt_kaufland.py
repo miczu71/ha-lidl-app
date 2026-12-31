@@ -23,7 +23,7 @@ def test_pieces_weights_discounts_and_envelope() -> None:
     assert p.deposit_charged == 0.5 and p.deposit_refunded == 0 and p.deposit == 0.5
     assert p.purchased_at == "2026-03-04T17:05:09"
     assert p.store == {
-        "code": "XX0001",
+        "code": "k:XX0001",
         "name": "Kaufland Miasto A",
         "address": "ul. Przykładowa 1",
         "postal": "",
@@ -42,7 +42,7 @@ def test_refunds_are_negative_and_returned_deposit_is_counted() -> None:
         receipt(
             positions=[],
             refundPositions=[
-                {"name": "Jogurt testowy", "quantity": 1.0, "unitPrice": 200, "total": 200},
+                {"name": "Jogurt testowy", "quantity": -1.0, "unitPrice": 200, "total": 200},
                 {"name": "Zwrot kaucji", "quantity": 2.0, "unitPrice": 50, "total": 100},
             ],
         )
