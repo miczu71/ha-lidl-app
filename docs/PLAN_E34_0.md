@@ -33,3 +33,9 @@ Bez workera (zmian w add-onie brak).
 ## Stan K0b
 Skrypt `~/dev/kaufland-spike/spike.py` napisany, **ani razu nieuruchomiony** (auto mode zablokował próbne
 uruchomienie). Kroki usera: `login` → logowanie w przeglądarce → `code '<adres>'` → `probe`.
+
+## Wynik K0b (2026-12-31, konto) — bramka GO
+- Logowanie na stronie Kauflanda + wklejenie adresu działa; odświeżenie tokenu działa.
+- Paragony: są, pozycje mają `gtin`; kwoty w groszach (`int`), `quantity` float; pola m.in.
+  `store{id,name,street,city}`, `promotions`, `positions[].materialGroup/itemno`, `refundPositions`, `receiptText`.
+- Kupony, gamifikacja, oferty, sklepy, config: brak zapisanej odpowiedzi (nie 200); statusy do ustalenia.
