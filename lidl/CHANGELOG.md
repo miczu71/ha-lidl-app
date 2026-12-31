@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.17.0
+
+- „Kupony” dzielą się najpierw na sklepy (Lidl, Biedronka, Kaufland), a dopiero niżej na osoby. Konto Biedronki nie ma już pustej karty kuponów.
+- Kauflanda ma własną stronę w swoim stylu: każdy kupon to karta z plakietką rabatu i przyciskiem „Aktywuj” na całą szerokość, „Tylko dzisiaj” przy kuponach kończących się dziś. Przy jednym koncie lista jest od razu otwarta.
+
 ## 1.16.1
 
 - Zakładka „Kupony”: na wąskim ekranie karty kont układają się w kilka rzędów i nazwy z siecią nie nachodzą na siebie.

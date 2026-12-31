@@ -84,7 +84,7 @@ oceną (aktywne kupony na produkty z listy, ważone tym, jak często je kupujeci
 wspólne w linii „Obie:” i te, które kończą się dziś. Dotknięcie otwiera panel; nowe powiadomienie zastępuje poprzednie.
 
 Zakładka Kupony otwiera się jako pierwsza i pokazuje
-kupony tego tygodnia na każdym koncie ze statusem; resztę aktywujesz przyciskiem **Aktywuj**. Kupony sprawdzają się
+kupony tego tygodnia na każdym koncie Lidl Plus ze statusem (u góry wybierasz sklep); resztę aktywujesz przyciskiem **Aktywuj**. Kupony sprawdzają się
 same codziennie o `run_time`. Pole **Szukaj** filtruje kupony i listę produktów w trakcie pisania.
 
 **Tryb próbny:** dopóki opcja **Automatyczna aktywacja kuponów** jest wyłączona (domyślnie), add-on niczego nie
@@ -94,6 +94,8 @@ Produkt oznaczony „bez kodu kuponu” znamy tylko ze starszych paragonów, bez
 kupony — do niego kuponu nie dopasujemy.
 
 ### Kupony Kauflanda
+
+Mają własną stronę **Kupony → Kaufland** (widoczną po połączeniu konta); przy dwóch i więcej kontach wybierasz osobę.
 
 Raz dziennie, przy porannym przebiegu, add-on pobiera też kupony każdego połączonego konta Kaufland. **Sam ich nie
 aktywuje** (opcja **Automatyczna aktywacja kuponów** dotyczy tylko Lidl Plus) — aktywujesz je przyciskiem **Aktywuj**;
