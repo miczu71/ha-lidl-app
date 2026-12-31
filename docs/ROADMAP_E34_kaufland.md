@@ -109,7 +109,7 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
 - [x] Wywiad, próby bez konta, plan zatwierdzony (2026-12-31).
 - [x] K0a REA APK (wynik: `PLAN_E34_0.md`; API kuponów i ofert jest)
 - [x] K0b spike na koncie i bramka: GO; kupony i oferty 403/401/404 — przed K3 i K4 rozpoznać uwierzytelnienie (jadx)
-- [ ] D design — makiety gotowe (2026-12-31), czekają na akceptację: (Artifact prywatny) (zrzuty w ~/dev/kaufland-design-refs); po „tak” DESIGN.md i `.chain-kaufland`
+- [x] D design — makiety zaakceptowane (2026-12-31): (Artifact prywatny) (zrzuty w ~/dev/kaufland-design-refs); DESIGN.md i `.chain-kaufland` dodane, trafią na żywo z K1
 - [ ] K1 konto, import, Budżet
 - [ ] K2 porównanie trzech sieci
 - [ ] K3 kupony

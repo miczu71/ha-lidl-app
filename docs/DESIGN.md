@@ -53,3 +53,14 @@ w `~/dev/biedronka-design-refs` (poza repo, dane osobowe). Bez logo, maskotki i 
 - Akcent sieci we wspólnych widokach (styl Lidla): `.chain-tag--lidl` / `.chain-tag--biedronka` (pigułka z kropką
   `#0050aa` / `#d6192c`), segmenty filtra `?siec=` z kropką sieci; wykresy: Lidl niebieski, Biedronka czerwony, zawsze z etykietą.
 - Rollback: usunąć blok `.chain-biedronka` … `.bdr-saving` z `app.css` i tę sekcję.
+
+## Kaufland (E34 D, 2026-12-31)
+Sekcje Kauflanda (konto i logowanie, paragon, kupony, oferta tygodnia) są jasne jak styl Lidla, z czerwonym akcentem
+pod zakresem `.chain-kaufland` w `app.css`. Makiety zaakceptowane 31.12: (Artifact prywatny) ;
+zrzuty aplikacji lokalnie w `~/dev/kaufland-design-refs` (poza repo). Bez logo i fontów Kauflanda (Figtree zostaje).
+- Akcent `#d20a14` w roli `--blue`; plakietka kuponu `--kl-offer` (niebieska, biały tekst), „Tylko dzisiaj” `--kl-today`.
+- Cena w ofercie: czerwona plakietka procentu, duża czerwona cena, pod nią przekreślona poprzednia.
+- „Aktywuj” to przycisk obrysowy w kolorze tekstu; aktywny kupon to zielony napis z ptaszkiem na szarym tle.
+- Paragon: pozycje pod nagłówkami działów, rabat „Cena z kartą” zielony pod pozycją, punkty XTRA przy kwocie.
+- Znacznik sieci: pusty czerwony kwadrat i zawsze podpis (Lidl i Biedronka mają pełne kropki).
+- Rollback: usunąć blok `.chain-kaufland`, regułę `.chain-tag--kaufland` i tę sekcję.

@@ -606,6 +606,20 @@ a.st:hover .st__name { color: var(--blue); text-decoration: underline; text-unde
 .chain-tag::before { content: ""; width: 8px; height: 8px; border-radius: var(--radius-pill); background: var(--chain-dot, var(--ink-muted)); }
 .chain-tag--biedronka { --chain-dot: #d6192c; }
 .chain-tag--lidl { --chain-dot: #0050aa; }
+/* Kaufland: pusty kwadrat zamiast kropki, bo czerwień jest zbyt bliska biedronkowej, żeby rozróżniać samym kolorem. */
+.chain-tag--kaufland::before { width: 10px; height: 10px; border-radius: 1px; background: none; border: 2.5px solid #d20a14; }
+/* Kaufland (E34 D): jasny styl, czerwony akcent; docs/DESIGN.md „Kaufland”. Rollback: usunąć ten blok. */
+.chain-kaufland {
+  --ink: #2f3033;
+  --ink-muted: #636569;
+  --blue: #d20a14; /* rola „akcent interaktywny” */
+  --blue-deep: #9e0710;
+  --blue-soft: #f8d0d2;
+  --blue-wash: #fdeeee;
+  --kl-offer: #0072b5; /* plakietka kuponu */
+  --kl-today: #a84309; /* „Tylko dzisiaj” */
+  color: var(--ink);
+}
 /* Wyszukiwarka E31: pole w pasku, wiersz wyniku (łamie się na 390 px), bez poziomego przewijania. */
 .searchbar { flex: 1; min-width: 0; margin-left: var(--space-2); }
 @media (max-width: 520px) { .bar { flex-wrap: wrap; } .searchbar { flex: 1 1 100%; order: 2; margin: 0 0 var(--space-2); } }
