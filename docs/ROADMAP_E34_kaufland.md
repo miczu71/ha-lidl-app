@@ -124,7 +124,9 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
   - Poprawka po weryfikacji (wyjdzie z następnym wydaniem, dopisać do CHANGELOG): znacznik „Biedronka” w kolumnie „Tańsza” łamał się w środku słowa (`.mt .chain-tag`).
   - Znalezione, sprzed K2, poza zakresem: `shelf_prices.py:59` porównuje `b:<EAN>` z wzorcem samych cyfr, więc produkty z par nie trafiają do odczytu cen półkowych; `lidl_art_id` zapisany w parze nie przechodzi przez resolver po zmianie kodu w Lidlu.
   - Niesprawdzone: czy Kaufland zwraca GTIN-14 z wiodącym zerem (`ean_matches` go nie obcina).
-- [ ] K3 kupony
+- [ ] K3 kupony — **Zakupy 1.16.0 i 1.16.1 wydane i zainstalowane** 2026-12-31 (backup), `PLAN_E34_3.md`; migracja v19 na żywo, panel bez błędów w konsoli (1.16.0), układ 390/1280 px po 1.16.1 sprawdzony renderem HTML i CSS z add-onu (wtyczka przeglądarki wylogowana z HA).
+  - Zostało: kupony Kauflanda pojawią się po porannym przebiegu (07:00, 2027-01-01) — **checkpoint usera: aktywacja jednego kuponu przyciskiem i sprawdzenie w aplikacji Kaufland**. Automat za opcją dopiero po potwierdzeniu.
+  - Po review bez poprawki: liczba pominiętych (nieczytelnych) kuponów nie trafia do dziennika; brak testów na odrzucenie nietypowego `gcn`, „failed” po błędzie fatalnym i push obserwowanych Lidl + Kaufland.
 - [ ] K4 oferty, alerty i reszta
 
 Rozpoznane już otwarte klienty: https://github.com/shinzo13/kaufland-cli i https://github.com/BlackDark/kaufland-api.
