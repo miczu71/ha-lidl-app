@@ -21,7 +21,9 @@ from typing import Any
 import aiohttp
 
 from .history import History
+from .kaufland_offers import parse_offers as parse_kaufland_offers
 from .settings import COUNTRY, LANGUAGE
+from .text import chain_of_code
 
 log = logging.getLogger(__name__)
 
@@ -34,6 +36,7 @@ WEB_PARAMS = {
     "fetchsize": "1000",
 }
 OFFERS_URL = "https://offers.lidlplus.com/app/api/v4/{country}/{store}/offers"
+KAUFLAND_URL = "https://sklep.kaufland.pl/oferta/aktualny-tydzien.html"  # HTML; sklep w cookie (E34.4)
 HEADERS = {"Accept": "application/json", "Accept-Language": LANGUAGE, "User-Agent": "Mozilla/5.0"}
 # lidl.pl odpowiada 401 na `Accept: application/json`; CDN trzyma 200 przez 5 min bez względu na Accept,
 # więc błąd bywał niewidoczny, gdy ktoś chwilę wcześniej otworzył ten adres inaczej
@@ -87,7 +90,7 @@ class PromotionRunner:
         self.latest: list[Promotion] = []
 
     async def refresh(self) -> None:
-        """Pobiera oba źródła naraz; błąd jednego źródła nie blokuje drugiego."""
+        """Pobiera źródła naraz; błąd jednego źródła nie blokuje drugiego."""
         gets = [self._get("lidl.pl", WEB_URL, parse_web, WEB_HEADERS, WEB_PARAMS)]
         store = self._history.main_store()
         if store:
@@ -96,6 +99,9 @@ class PromotionRunner:
                     "oferty sklepu", OFFERS_URL.format(country=COUNTRY, store=store), parse_offers, HEADERS
                 )
             )
+        kaufland = self._history.main_kaufland_store()
+        if kaufland:
+            gets.append(self._kaufland(kaufland))
         self.latest = [p for found in await asyncio.gather(*gets) for p in found]
         log.info("Promocje: %d pozycji", len(self.latest))
 
@@ -113,7 +119,21 @@ class PromotionRunner:
         for p in self.latest + leaflet:
             if p.start <= today <= p.end and p.art_id in codes:
                 by_code.setdefault(p.art_id, p)
-        return list({(p.title, p.discount): p for p in by_code.values()}.values())
+        return list({(chain_of_code(p.art_id), p.title, p.discount): p for p in by_code.values()}.values())
+
+    async def _kaufland(self, store: str) -> list[Promotion]:
+        """Oferta tygodnia Kauflanda (E34.4): HTML, nie JSON; błąd sieci albo parsera to ostrzeżenie."""
+        name = "oferta Kauflanda"
+        try:
+            async with self._session.get(
+                KAUFLAND_URL, headers=WEB_HEADERS, cookies={"x-aem-variant": store}
+            ) as response:
+                response.raise_for_status()
+                html = await response.text()
+            return parse_kaufland_offers(html, self._history.kaufland_item_keys())
+        except (aiohttp.ClientError, TimeoutError, ValueError, KeyError, TypeError) as err:
+            log.warning("Promocje (%s): odczyt nieudany (%s)", name, err)
+            return []
 
     async def _get(
         self,

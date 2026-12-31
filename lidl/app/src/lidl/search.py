@@ -117,7 +117,7 @@ def search_all(
         hits.append(
             SearchHit(
                 kind="promo",
-                chain="lidl",
+                chain=chain_of_code(pr.art_id),
                 name=pr.title,
                 key=pr.art_id,
                 until=pr.end.isoformat(),
@@ -135,6 +135,11 @@ def search_all(
                     until=valid_to,
                 )
             )
+
+    # d2) kupony Kauflanda z bieżącej listy (E34.4)
+    for title, valid_to in history.kaufland_coupons_active(today):
+        if matches(title, query):
+            hits.append(SearchHit(kind="coupon", chain="kaufland", name=title, until=valid_to))
 
     # e) katalog Biedronki po nazwie (zdalnie, bez EAN i ceny); pomija nazwy, które już są na liście
     known = {_plain(h.name) for h in hits}

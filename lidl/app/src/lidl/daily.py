@@ -26,6 +26,7 @@ from .rewards import Rewards, RewardsRunner
 from .shelf_prices import RefreshResult, ShelfOffer, shelf_offers
 from .shopdays import is_shopping_day
 from .sync import HistorySync
+from .text import chain_of_code
 
 log = logging.getLogger(__name__)
 
@@ -343,6 +344,13 @@ class DailyJob:
         back = [names.get(code) or ean for ean, code in back_codes.items()]
         if pending and not back and not self.dry_run:  # same nieobserwowane: nie czekają w nieskończoność
             shelf_prices.clear_back(self._history, pending)
+        kaufland = {slug for slug, _ in self._kaufland_accounts()}
+        only_kaufland = (
+            not shelf
+            and not back
+            and all(c.account in kaufland for _, c in coupons.values())
+            and all(chain_of_code(p.art_id) == "kaufland" for p in found.values())
+        )  # E34.4: samo Kaufland otwiera zakładkę Kauflanda
         message = notify.compose_watched(
             list(coupons.values()),
             list(found.values()),
@@ -353,7 +361,8 @@ class DailyJob:
         )
         if not message:
             return
-        if await notify.send(self._session, message, tag=notify.TAG_WATCHED) and not self.dry_run:
+        path = "/kaufland" if only_kaufland else ""
+        if await notify.send(self._session, message, tag=notify.TAG_WATCHED, path=path) and not self.dry_run:
             keys = [*coupons, *found, *(key for key, _, _ in shelf)]
             self._history.mark_watched_sent(keys, datetime.now().isoformat())
             shelf_prices.clear_back(self._history, pending)  # także EAN-y już nieobserwowane

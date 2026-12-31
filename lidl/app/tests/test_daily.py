@@ -203,7 +203,7 @@ async def test_morning_reports_each_promotion_once(monkeypatch: pytest.MonkeyPat
     """Promocja trwa kilka dni — w porannym tylko raz (klucz `m:` w `watched_sent`), poza trybem próbnym."""
     bodies: list[str] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         bodies.append(message[1])
         return True
 
@@ -234,7 +234,7 @@ async def test_watched_products_get_a_separate_push_once(
     log: list[str] = []
     sent: list[tuple[str, str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         if tag == notify.TAG_WATCHED:
             sent.append((message[0], message[1], tag))
         return ok
@@ -256,7 +256,7 @@ async def test_watched_products_get_a_separate_push_once(
 async def test_nothing_watched_sends_no_extra_push(monkeypatch: pytest.MonkeyPatch) -> None:
     tags: list[str] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         tags.append(tag)
         return True
 
@@ -271,7 +271,7 @@ async def test_evening_reminds_only_about_cards_expiring_today(
 ) -> None:
     log: list[str] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str) -> None:
+    async def send(session: Any, message: tuple[str, str], *, tag: str, path: str = "") -> None:
         log.append(f"powiadomienie {message[0]} [{tag}]")
 
     monkeypatch.setattr(notify, "send", send)
@@ -299,7 +299,7 @@ async def test_monthly_summary_on_the_first_once_and_not_for_empty_month(
 ) -> None:
     sent: list[tuple[str, str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str, path: str = "") -> bool:
         sent.append((*message, tag))
         return True
 
@@ -321,7 +321,7 @@ async def test_monthly_summary_on_the_first_once_and_not_for_empty_month(
 
 
 async def test_morning_run_lands_in_event_log(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         return True
 
     monkeypatch.setattr(notify, "send", send)
@@ -342,7 +342,7 @@ async def test_morning_push_carries_biedronka_line_for_urgent_voucher(
 
     sent: list[tuple[str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         sent.append(message)
         return True
 
@@ -491,7 +491,7 @@ async def test_morning_shakeomat_runs_only_when_enabled_and_pushes_with_tag(
 
     sent: list[tuple[str, str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         sent.append((*message, tag))
         return True
 
@@ -542,7 +542,7 @@ async def test_shelf_step_runs_once_between_promotions_and_coupons() -> None:
 async def test_shelf_failure_is_logged_and_does_not_stop_the_run(
     monkeypatch: pytest.MonkeyPatch, error: Exception, event: tuple[str, str, str, dict[str, Any]]
 ) -> None:
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         return True
 
     monkeypatch.setattr(notify, "send", send)
@@ -576,7 +576,7 @@ async def test_shelf_offer_is_pushed_once_with_watched_and_marked_as_bs_key(
 ) -> None:
     sent: list[tuple[str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         if tag == notify.TAG_WATCHED:
             sent.append(message)
         return True
@@ -595,7 +595,7 @@ async def test_shelf_offer_is_pushed_once_with_watched_and_marked_as_bs_key(
 async def test_shelf_offer_not_marked_when_push_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[tuple[str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         if tag == notify.TAG_WATCHED:
             sent.append(message)
         return False
@@ -626,7 +626,7 @@ async def test_back_in_stock_is_pushed_and_pending_cleared_only_after_real_succe
 ) -> None:
     sent: list[tuple[str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         if tag == notify.TAG_WATCHED:
             sent.append(message)
         return ok
@@ -643,7 +643,7 @@ async def test_back_in_stock_is_pushed_and_pending_cleared_only_after_real_succe
 async def test_back_in_stock_unwatched_ean_not_pushed_but_cleared(monkeypatch: pytest.MonkeyPatch) -> None:
     sent: list[tuple[str, str]] = []
 
-    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: tuple[str, str], *, tag: str = notify.TAG, path: str = "") -> bool:
         if tag == notify.TAG_WATCHED:
             sent.append(message)
         return True
@@ -661,7 +661,7 @@ async def test_unwatched_back_alone_is_cleared_without_push(
 ) -> None:
     sent: list[Any] = []
 
-    async def send(session: Any, message: Any, *, tag: str = notify.TAG) -> bool:
+    async def send(session: Any, message: Any, *, tag: str = notify.TAG, path: str = "") -> bool:
         if tag == notify.TAG_WATCHED:
             sent.append(message)
         return True

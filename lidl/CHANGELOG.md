@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.18.0
+
+- Oferta tygodnia Kauflanda: promocje na nasze produkty z publicznej strony sklepu (bez konta). Sklep bierzemy z najczęstszych paragonów Kauflanda. Promocje są w wyszukiwarce z siecią Kaufland i w porannych powiadomieniach z dopiskiem „(Kaufland)”; gdy są tylko promocje Kauflanda, tytuł to „Zakupy: …”.
+- Kupony Kauflanda z bieżącej listy są w wyszukiwarce z siecią Kaufland.
+- Powiadomienie o obserwowanych produktach z samym Kauflandem otwiera zakładkę Kauflanda.
+- Nic nie jest aktywowane w Kauflandzie automatycznie.
+
 ## 1.17.0
 
 - „Kupony” dzielą się najpierw na sklepy (Lidl, Biedronka, Kaufland), a dopiero niżej na osoby. Konto Biedronki nie ma już pustej karty kuponów.

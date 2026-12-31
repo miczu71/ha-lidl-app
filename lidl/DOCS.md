@@ -26,6 +26,8 @@ Jeśli sesja wygaśnie, panel poprosi o ponowne logowanie.
 5. Od razu wklej go w panelu i kliknij **Połącz konto**.
 
 Z konta Kaufland add-on czyta paragony i kupony; jedyny zapis to aktywacja kuponu przyciskiem **Aktywuj**. Do bazy nie trafia wydruk paragonu, numer karty ani kod paragonu.
+
+Oferta tygodnia Kauflanda jest czytana z publicznej strony sklepu, bez konta. Promocje na Twoje produkty z paragonów pojawiają się w wyszukiwarce i w porannym powiadomieniu z dopiskiem „(Kaufland)”. Add-on niczego w Kauflandzie nie aktywuje.
 Wagę towarów ważonych i nazwy działów add-on odczytuje z wydruku w chwili importu.
 
 ## Historia zakupów (zakładka Produkty)

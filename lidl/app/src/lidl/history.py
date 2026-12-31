@@ -12,6 +12,7 @@ from __future__ import annotations
 import calendar
 import json
 import logging
+import re
 import sqlite3
 import statistics
 import zlib
@@ -954,6 +955,9 @@ def _clean_addr(value: str | None) -> str:
     """Pole adresu sklepu z paragonu; API Biedronki oddaje `---` zamiast braku."""
     value = (value or "").strip()
     return "" if value == "---" else value
+
+
+_KAUFLAND_STORE = re.compile(r"PL\d{4}")
 
 
 class History:
@@ -2097,6 +2101,21 @@ class History:
         ).fetchone()
         return row[0] if row else None
 
+    def main_kaufland_store(self, today: date | None = None) -> str | None:
+        """Sklep Kauflanda z największą liczbą paragonów w ostatnich 365 dniach, jako cookie `PL<numer>`
+        (E34.4); kod `k:PL1234` i `k:1234` dają to samo, inny kształt to None."""
+        row = self._db.execute(
+            "SELECT store_code FROM tickets WHERE store_code IS NOT NULL AND chain = 'kaufland'"
+            " AND country = 'PL' AND day >= ?"
+            " GROUP BY store_code ORDER BY COUNT(*) DESC LIMIT 1",
+            (_year_ago(today).isoformat(),),
+        ).fetchone()
+        if not row:
+            return None
+        number = str(row[0]).removeprefix("k:")
+        store = number if number.startswith("PL") else f"PL{number}"
+        return store if _KAUFLAND_STORE.fullmatch(store) else None
+
     def has_leaflet(self, flyer_id: str) -> bool:
         return (
             self._db.execute("SELECT 1 FROM leaflet_batches WHERE flyer_id = ?", (flyer_id,)).fetchone()
@@ -2210,6 +2229,16 @@ class History:
         rows = self._db.execute(
             "SELECT DISTINCT title, substr(valid_to, 1, 10) FROM coupons"
             " WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? AND chain <> 'kaufland' ORDER BY title",
+            (today.isoformat(),),
+        )
+        return [(title, valid_to) for title, valid_to in rows]
+
+    def kaufland_coupons_active(self, today: date) -> list[tuple[str, str]]:
+        """Kupony Kauflanda z bieżącej listy (nie zarchiwizowane), ważne co najmniej do `today`: (tytuł,
+        koniec ważności ISO); bez powtórzeń, po tytule (E34.4, wyszukiwarka)."""
+        rows = self._db.execute(
+            "SELECT DISTINCT title, substr(valid_to, 1, 10) FROM coupons"
+            " WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? AND chain = 'kaufland' ORDER BY title",
             (today.isoformat(),),
         )
         return [(title, valid_to) for title, valid_to in rows]

@@ -22,6 +22,7 @@ from .shelf_prices import ShelfOffer
 from .text import (
     CHAIN_LABELS,
     chain_label,
+    chain_of_code,
     count_text,
     fmt_in_month,
     fmt_pct,
@@ -54,6 +55,11 @@ def _discount(text: str) -> str:
     text = re.sub(r"(\d+)\s*\+\s*(\d+)\s*gratis", r"\1+\2", text)
     text = text.replace(" przy zakupie ", " przy ").replace(" rabatu", "")
     return text.replace("-", "−", 1) if text.startswith("-") else text
+
+
+def _promo_name(p: Promotion) -> str:
+    """Promocja Kauflanda (kod `k:`) dostaje dopisek sieci, bo bywa obok Lidlowych."""
+    return f"{p.title} (Kaufland)" if chain_of_code(p.art_id) == "kaufland" else p.title
 
 
 def _offer(name: str, discount: str, end: date, today: date) -> str:
@@ -116,13 +122,12 @@ def compose(
     """Tytuł z rekomendacją karty i treść z kuponami per karta, nowymi promocjami i zdrapkami; None, gdy
     żadna karta nie ma aktywnych kuponów na nasze produkty, a nie ma też promocji ani zdrapek."""
     today = today or date.today()
-    prefix = "Lidl (tryb próbny): " if dry_run else "Lidl: "
     cards = [
         f"{label} do {fmt_until(c.expires.astimezone().date(), today)}"
         for label, r in (rewards or {}).items()
         for c in r.scratch_cards
     ]
-    promo = " · ".join(_offer(p.title, _discount(p.discount), p.end, today) for p in promos or [])
+    promo = " · ".join(_offer(_promo_name(p), _discount(p.discount), p.end, today) for p in promos or [])
     tail = ([f"Nowe promocje: {promo}"] if promo else []) + (
         [f"Zdrapki: {' · '.join(cards)}"] if cards else []
     )
@@ -133,6 +138,9 @@ def compose(
         for label, r in results.items()
         if r.weighted_count
     }
+    only_kaufland = bool(promos) and all(chain_of_code(p.art_id) == "kaufland" for p in promos or [])
+    head = "Zakupy" if only_kaufland and not shown and not cards else "Lidl"
+    prefix = f"{head} (tryb próbny): " if dry_run else f"{head}: "
     if not shown:
         if cards:
             title = plural(len(cards), "zdrapka", "zdrapki", "zdrapek") + " do zdrapania"
@@ -205,7 +213,8 @@ def compose_watched(
 
     rows = [(name, "kupon", disc, end, holders(labels)) for (name, disc, end), labels in who.items()]
     rows += [
-        (p.title, "promocja", _discount(p.discount), p.end, f"od {fmt_until(p.start, today)}") for p in promos
+        (_promo_name(p), "promocja", _discount(p.discount), p.end, f"od {fmt_until(p.start, today)}")
+        for p in promos
     ]
     if not rows and not shelf and not back:
         return None
@@ -224,7 +233,9 @@ def compose_watched(
     body = [f"{_offer(name, disc, end, today)} · {kind} {note}" for name, kind, disc, end, note in rows]
     body += [_shelf_line(name, offer, today) for name, offer in shelf]
     body += [f"{name} wróciło na półkę · Biedronka" for name in back]
-    mixed = any(label in other for label, _ in coupons)
+    mixed = any(label in other for label, _ in coupons) or any(
+        chain_of_code(p.art_id) == "kaufland" for p in promos
+    )
     return ("Zakupy: " if mixed else "Lidl: ") + title, "\n".join(body)
 
 
@@ -261,7 +272,12 @@ def compose_month(s: MonthSummary, by_chain: dict[str, tuple[int, float]] | None
 
 
 async def send(
-    session: aiohttp.ClientSession, message: tuple[str, str], *, tag: str = TAG, service: str = "family"
+    session: aiohttp.ClientSession,
+    message: tuple[str, str],
+    *,
+    tag: str = TAG,
+    service: str = "family",
+    path: str = "",
 ) -> bool:
     """True, gdy HA przyjął powiadomienie (w trybie dev — tylko log, też True)."""
     token = os.environ.get("SUPERVISOR_TOKEN")
@@ -269,7 +285,8 @@ async def send(
         log.info("Brak SUPERVISOR_TOKEN (tryb dev) — powiadomienie tylko w logu: %s", message[0])
         return True
     title, body = message
-    payload = {"title": title, "message": body, "data": {"clickAction": PANEL, "url": PANEL, "tag": tag}}
+    link = PANEL + path  # `path` np. „/kaufland” (E34.4): głęboki link do zakładki
+    payload = {"title": title, "message": body, "data": {"clickAction": link, "url": link, "tag": tag}}
     try:
         async with session.post(
             NOTIFY_URL.format(service), json=payload, headers={"Authorization": f"Bearer {token}"}
