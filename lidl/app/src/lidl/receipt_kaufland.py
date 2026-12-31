@@ -1,0 +1,207 @@
+"""Paragon Kauflanda (pełny wpis z listy transakcji) → wspólny model paragonu i kopia do bazy.
+
+Kwoty są w groszach, `positions[].total` to kwota zapłacona po rabacie. Waga i kwota przed rabatem towarów
+ważonych oraz nagłówki działów są tylko w wydruku (`receiptText`, base64), który nie trafia do bazy.
+Klucz produktu to `k:<GTIN>` (brak: `k:<nazwa małymi>`). Kaucja nie jest pozycją (jak w Biedronce).
+"""
+
+from __future__ import annotations
+
+import base64
+import binascii
+import re
+from typing import Any
+
+from .receipt_html import ParsedReceipt, ReceiptItem
+
+_AMOUNT = re.compile(r"\d+,\d{2}(?!\d)")
+_WEIGHT = re.compile(r"(\d+,\d{3})\s*KG\b\s+(\d+,\d{2})(?!\d)", re.IGNORECASE)
+# reszta linii po nazwie pozycji: kwota, waga albo „2 * …” (nie dalszy ciąg innej, dłuższej nazwy)
+_AFTER_NAME = re.compile(r"-?\d+,\d{2,3}(?![\d%])|\d+\s*[*x×]", re.IGNORECASE)
+
+_RECEIPT_KEYS = ("id", "timestamp", "currency", "sum", "saving", "bonusPoints")
+_STORE_KEYS = ("id", "name", "street", "city")
+_POSITION_KEYS = ("name", "quantity", "quantityUnit", "unitPrice", "total", "gtin")
+
+
+def _num(value: Any) -> float:
+    try:
+        return float(str(value).replace(",", "."))
+    except ValueError:
+        return 0.0
+
+
+def _money(value: Any) -> float:
+    return round(_num(value) / 100, 2)
+
+
+def _positions(receipt: dict[str, Any], key: str) -> list[dict[str, Any]]:
+    value = receipt.get(key)
+    return [x for x in value if isinstance(x, dict)] if isinstance(value, list) else []
+
+
+def _name(position: dict[str, Any]) -> str:
+    return str(position.get("name") or "").strip()
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.split()).casefold()
+
+
+def _printed_lines(receipt: dict[str, Any]) -> list[str]:
+    """Niepuste linie wydruku; brak albo błędny base64 = pusta lista."""
+    value = receipt.get("receiptText")
+    if not isinstance(value, str):
+        return []
+    try:
+        raw = base64.b64decode(value, validate=True)
+    except (binascii.Error, ValueError):
+        return []
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        text = raw.decode("cp1250", errors="replace")
+    return [line.strip() for line in text.splitlines() if line.strip()]
+
+
+def _is_position_line(line: str, name: str) -> bool:
+    text = _norm(line)
+    return text == name or (
+        text.startswith(name + " ") and _AFTER_NAME.match(text[len(name) + 1 :]) is not None
+    )
+
+
+def _locate(lines: list[str], positions: list[dict[str, Any]]) -> list[int | None]:
+    """Numer linii wydruku dla każdej pozycji; powtórzona nazwa bierze kolejne wystąpienia."""
+    used: set[int] = set()
+    found: list[int | None] = []
+    for position in positions:
+        name = _norm(_name(position))
+        index = next(
+            (i for i, ln in enumerate(lines) if name and i not in used and _is_position_line(ln, name)), None
+        )
+        if index is not None:
+            used.add(index)
+        found.append(index)
+    return found
+
+
+def _weight(lines: list[str], index: int, name: str) -> tuple[float, float] | None:
+    """(kg, kwota przed rabatem) z linii pozycji albo z linii pod samą nazwą."""
+    match = _WEIGHT.search(lines[index])
+    if match is None and _norm(lines[index]) == _norm(name) and index + 1 < len(lines):
+        match = _WEIGHT.match(lines[index + 1])
+    return (_num(match[1]), _num(match[2])) if match else None
+
+
+# nagłówek dokumentu lub kolumn, numer karty, kasjer: tekst bez kwoty, który działem nie jest
+_NOT_DEPARTMENT = re.compile(r"(?i)paragon|\bpln\b|\bcena\b|kasjer|kart|\d{4}")
+
+
+def _departments(receipt: dict[str, Any]) -> dict[str, str]:
+    """Nazwa pozycji → nagłówek działu: linia tekstu bez kwoty nad pozycją (obowiązuje do następnej)."""
+    lines = _printed_lines(receipt)
+    positions = _positions(receipt, "positions")
+    located = sorted(
+        (i, _name(p)) for i, p in zip(_locate(lines, positions), positions, strict=True) if i is not None
+    )
+    names = {_norm(_name(p)) for p in positions}
+    out: dict[str, str] = {}
+    current = ""
+    for index, name in located:
+        above = lines[index - 1] if index else ""
+        if (
+            any(c.isalpha() for c in above)
+            and not _AMOUNT.search(above)
+            and _norm(above) not in names
+            and not _NOT_DEPARTMENT.search(above)
+        ):
+            current = above
+        if current:
+            out[name] = current
+    return out
+
+
+def parse_kaufland(receipt: dict[str, Any]) -> ParsedReceipt:
+    parsed = ParsedReceipt()
+    lines = _printed_lines(receipt)
+    for key, sign in (("positions", 1), ("refundPositions", -1)):
+        positions = _positions(receipt, key)
+        located = _locate(lines, positions) if sign > 0 else [None] * len(positions)
+        for position, index in zip(positions, located, strict=True):
+            name = _name(position)
+            paid = _money(position.get("total"))
+            if sign < 0:
+                paid = -abs(paid)
+            if "kaucj" in name.lower():
+                if paid >= 0:
+                    parsed.deposit_charged = round(parsed.deposit_charged + paid, 2)
+                else:
+                    parsed.deposit_refunded = round(parsed.deposit_refunded - paid, 2)
+                continue
+            quantity = _num(position.get("quantity") or 1)
+            unit_price = _money(position.get("unitPrice"))
+            is_weight = str(position.get("quantityUnit") or "").upper() == "KG"
+            total = paid
+            if is_weight:
+                printed = _weight(lines, index, name) if index is not None else None
+                if printed:
+                    quantity, gross = printed
+                    total = max(gross, paid)
+                elif unit_price > 0:
+                    quantity = round(abs(paid) / unit_price, 3)
+            elif sign > 0:
+                total = max(round(unit_price * quantity, 2), paid)
+            discount = round(paid - total, 2)
+            promos = position.get("promotions")
+            descriptions = [str(p.get("desc") or "").strip() for p in promos or [] if isinstance(p, dict)]
+            gtin = str(position.get("gtin") or "").strip()
+            parsed.items.append(
+                ReceiptItem(
+                    art_id=f"k:{gtin or name.lower()}",
+                    name=name,
+                    quantity=sign * quantity,
+                    unit_price=unit_price,
+                    total=total,
+                    discount=discount,
+                    is_weight=is_weight,
+                    promo="; ".join(d for d in descriptions if d) if discount < 0 else "",
+                )
+            )
+    parsed.deposit = round(parsed.deposit_charged - parsed.deposit_refunded, 2)
+    if receipt.get("timestamp"):
+        parsed.purchased_at = str(receipt["timestamp"])[:19]
+    raw_store = receipt.get("store")
+    store: dict[str, Any] = raw_store if isinstance(raw_store, dict) else {}
+    parsed.store = {
+        "code": str(store.get("id") or "").strip(),
+        "name": str(store.get("name") or "").strip(),
+        "address": str(store.get("street") or "").strip(),
+        "postal": "",
+        "locality": str(store.get("city") or "").strip(),
+    }
+    return parsed
+
+
+def _pick(data: dict[str, Any], keys: tuple[str, ...]) -> dict[str, Any]:
+    return {k: data[k] for k in keys if isinstance(data.get(k), str | int | float)}
+
+
+def sanitize_kaufland(receipt: dict[str, Any]) -> dict[str, Any]:
+    """Kopia do bazy tylko z dozwolonych pól (bez wydruku, numeru karty i kodu paragonu)."""
+    out = _pick(receipt, _RECEIPT_KEYS)
+    store = receipt.get("store")
+    if isinstance(store, dict):
+        out["store"] = _pick(store, _STORE_KEYS)
+    for key in ("positions", "refundPositions"):
+        rows = []
+        for position in _positions(receipt, key):
+            row = _pick(position, _POSITION_KEYS)
+            promos = position.get("promotions")
+            if isinstance(promos, list):
+                row["promotions"] = [_pick(p, ("desc",)) for p in promos if isinstance(p, dict)]
+            rows.append(row)
+        out[key] = rows
+    known = receipt.get("departments")
+    out["departments"] = _departments(receipt) or (known if isinstance(known, dict) else {})
+    return out

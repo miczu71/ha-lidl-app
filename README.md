@@ -1,10 +1,10 @@
-# Zakupy (Lidl + Biedronka) — add-on Home Assistant (nieoficjalny)
+# Zakupy — add-on Home Assistant (nieoficjalny)
 
-Add-on, który łączy się z kontami Lidl Plus kilku osób w jednym domu i — etapami — zbiera paragony,
+Add-on, który łączy się z kontami Lidl Plus, Moja Biedronka i Kaufland kilku osób w jednym domu i — etapami — zbiera paragony,
 sprawdza kupony i gazetki pod kątem produktów, które naprawdę kupujecie, aktywuje pasujące kupony
 i proponuje listę zakupów. Cel: **oszczędność** (nie przegapić promocji na to, co i tak kupujemy).
 
-**Nie jest powiązany z Lidl ani Schwarz Group.** Korzysta z prywatnego API aplikacji mobilnej, czego regulamin
+**Nie jest powiązany z Lidl, Biedronką, Kauflandem ani ich właścicielami.** Korzysta z prywatnego API aplikacji mobilnej, czego regulamin
 nie przewiduje — używasz na własne ryzyko (zmiany API, blokada konta).
 
 ## Stan
@@ -21,16 +21,16 @@ nie przewiduje — używasz na własne ryzyko (zmiany API, blokada konta).
 
 1. Home Assistant → Ustawienia → Add-ony → Sklep z dodatkami → ⋮ → **Repozytoria** → dodaj
    `https://github.com/miczu71/ha-lidl-app`.
-2. Zainstaluj **Zakupy (Lidl + Biedronka)**, uruchom, otwórz panel „Zakupy”.
+2. Zainstaluj **Zakupy**, uruchom, otwórz panel „Zakupy”.
 3. Dodaj konto i zaloguj je (instrukcja na ekranie i w zakładce Dokumentacja).
 
 ## Bezpieczeństwo
 
-- Hasło wpisujesz wyłącznie na stronie Lidla. Add-on dostaje tylko tokeny sesji.
+- Hasło wpisujesz wyłącznie na stronie sieci. Add-on dostaje tylko tokeny sesji.
 - Tokeny leżą w `/data/accounts/<konto>.json` (uprawnienia 0600), poza opcjami i poza repozytorium.
 - Wklejony adres logowania nie jest zapisywany ani logowany.
 
 Licencja: MIT. Kod klienta API pochodzi z [Przemko92/home-assistant-lidlplus](https://github.com/Przemko92/home-assistant-lidlplus)
-(MIT) — patrz [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+(MIT), a klient Kauflanda korzysta z przepływu z kaufland-cli (MIT) — patrz [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Nazwa i logo Lidl są znakami towarowymi ich właściciela; ten add-on nie jest powiązany z Lidl ani przez niego wspierany.

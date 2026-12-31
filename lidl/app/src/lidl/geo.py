@@ -59,19 +59,24 @@ MAX_BAD_ANSWERS = 3  # tyle złych odpowiedzi z rzędu = problem systemowy, nie 
 async def refresh_store_geo_biedronka(
     session: aiohttp.ClientSession, history: History, pause: float = NOMINATIM_PAUSE
 ) -> int:
-    """Geokoduje adresy sklepów Biedronki w Nominatim (tylko publiczny adres sklepu: ulica, kod, miasto).
+    """Geokoduje adresy sklepów Biedronki i Kauflanda w Nominatim
+    (tylko publiczny adres sklepu: ulica, kod, miasto).
 
     Brak trafienia albo adresu = zapis bez współrzędnych (nie pytamy ponownie); zła odpowiedź dla jednego
     sklepu pomija go bez zapisu (ponowi jutro); błąd sieci albo 3 złe odpowiedzi z rzędu
     (proxy, captcha, limit) przerywają przebieg.
     Zwraca liczbę sklepów z nowym punktem."""
-    missing = history.biedronka_stores_without_geo()
+    missing = {
+        (chain, code): address
+        for chain in ("biedronka", "kaufland")
+        for code, address in history.biedronka_stores_without_geo(chain).items()
+    }  # jedna pętla dla obu sieci: wspólny limit 1 zapytanie/s
     located = 0
     bad_in_a_row = 0
     first = True
-    for code, (street, postal, city) in sorted(missing.items()):
+    for (chain, code), (street, postal, city) in sorted(missing.items()):
         if not street or not city:
-            history.save_store_geo([(code, None, None)], chain="biedronka")
+            history.save_store_geo([(code, None, None)], chain=chain)
             continue
         if not first:
             await asyncio.sleep(pause)
@@ -89,23 +94,23 @@ async def refresh_store_geo_biedronka(
                 hits = await response.json(content_type=None)
             point = (float(hits[0]["lat"]), float(hits[0]["lon"])) if hits else (None, None)
         except (aiohttp.ClientError, TimeoutError) as err:
-            log.warning("Sklepy Biedronki: Nominatim nieosiągalny (%s) — ponowię jutro", err)
+            log.warning("Sklepy (adresy): Nominatim nieosiągalny (%s) — ponowię jutro", err)
             return located
         except (ValueError, KeyError, TypeError) as err:
             # zły kształt (HTML z proxy, captcha, dict po 429) jest przejściowy — jak błąd sieci, bez zapisu
-            log.warning("Sklepy Biedronki: zła odpowiedź Nominatim dla %s (%s) — ponowię jutro", code, err)
+            log.warning("Sklepy (adresy): zła odpowiedź Nominatim dla %s (%s) — ponowię jutro", code, err)
             bad_in_a_row += 1
             if bad_in_a_row >= MAX_BAD_ANSWERS:
                 log.warning(
-                    "Sklepy Biedronki: %d złe odpowiedzi z rzędu — przerywam, ponowię jutro", bad_in_a_row
+                    "Sklepy (adresy): %d złe odpowiedzi z rzędu — przerywam, ponowię jutro", bad_in_a_row
                 )
                 return located
             continue  # jeden zły sklep nie przerywa reszty
         bad_in_a_row = 0
-        history.save_store_geo([(code, *point)], chain="biedronka")
+        history.save_store_geo([(code, point[0], point[1])], chain=chain)
         located += point[0] is not None
     if missing:
-        log.info("Sklepy Biedronki: punkty %d z %d nowych", located, len(missing))
+        log.info("Sklepy (adresy): punkty %d z %d nowych", located, len(missing))
     return located
 
 

@@ -23,6 +23,7 @@ from .history import History, elapsed_ms
 from .receipt import parse_detail, sanitize_detail
 from .receipt_biedronka import parse_biedronka
 from .receipt_html import ParsedReceipt
+from .receipt_kaufland import parse_kaufland, sanitize_kaufland
 from .settings import COUNTRY
 
 log = logging.getLogger(__name__)
@@ -217,8 +218,8 @@ class HistorySync:
         auth = False
         began = monotonic()
         chain = self._chain_of(slug)
-        if chain == "biedronka":
-            countries = (COUNTRY,)  # Biedronka: tylko Polska
+        if chain != "lidl":
+            countries = (COUNTRY,)  # Biedronka i Kaufland: tylko Polska
         try:
             try:
                 new = await self._import_lists(slug, full, COUNTRY, chain)
@@ -244,16 +245,17 @@ class HistorySync:
                                 ticket_id, None, ParsedReceipt(), country=ticket_country
                             )
                         continue
-                    parsed = (
-                        parse_biedronka(detail)
-                        if chain == "biedronka"
-                        else parse_detail(detail, ticket_country)
-                    )
+                    if chain == "biedronka":
+                        parsed, raw = parse_biedronka(detail), sanitize_detail(detail)
+                    elif chain == "kaufland":
+                        parsed, raw = parse_kaufland(detail), sanitize_kaufland(detail)
+                    else:
+                        parsed, raw = parse_detail(detail, ticket_country), sanitize_detail(detail)
                     if not self._history.save_detail(
                         ticket_id,
                         _store_name(detail),
                         parsed,
-                        raw=sanitize_detail(detail),
+                        raw=raw,
                         country=ticket_country,
                     ):
                         unparsed += 1

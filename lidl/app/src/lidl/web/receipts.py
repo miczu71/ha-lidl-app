@@ -47,15 +47,18 @@ def chain_of(value: str | None, chains: set[str] | None) -> str | None:
 
 
 def chain_where(chain: str | None, chains: set[str]) -> str:
-    """„w Biedronce” / „w Lidlu”; bez filtra i przy kilku sieciach: „w Lidlu i Biedronce”."""
+    """„w Biedronce” / „w Lidlu”; bez filtra i przy kilku sieciach: „w Lidlu, Biedronce i Kauflandzie”."""
     only = chain or (next(iter(chains)) if len(chains) == 1 else "")
-    return CHAIN_WHERE.get(only) or ("w Lidlu i Biedronce" if len(chains) > 1 else "w sklepach")
+    if only in CHAIN_WHERE:
+        return CHAIN_WHERE[only]
+    names = [where.removeprefix("w ") for c, where in CHAIN_WHERE.items() if c in chains]
+    return f"w {', '.join(names[:-1])} i {names[-1]}" if len(names) > 1 else "w sklepach"
 
 
 def chain_pills(
     chains: set[str], current: str | None, href: Callable[[str], str] = lambda _: ""
 ) -> list[dict[str, Any]] | None:
-    """Pigułki „Wszystkie / Lidl / Biedronka” (kolejność stała); None, gdy w bazie jest jedna sieć."""
+    """Pigułki „Wszystkie / Lidl / Biedronka / Kaufland” (stała kolejność); None przy jednej sieci."""
     if len(chains) < 2:
         return None
     items = [("", "Wszystkie"), *((c, CHAIN_LABELS[c]) for c in CHAIN_LABELS if c in chains)]
@@ -162,7 +165,11 @@ def discounts(line: ReceiptLine, money: Money = _pln) -> list[dict[str, str]]:
 
 
 def detail_view(
-    d: TicketDetail, labels: Mapping[str, str], product: str | None, product_href: Callable[[str], str]
+    d: TicketDetail,
+    labels: Mapping[str, str],
+    product: str | None,
+    product_href: Callable[[str], str],
+    raw: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Szczegół paragonu: pozycje z rabatami (szukany produkt wyróżniony) i rozliczenie do zapłaty."""
     t = d.ticket
@@ -170,10 +177,14 @@ def detail_view(
     # pozycje zagraniczne są w walucie paragonu i nie mają strony produktu (kody `IT:…` poza historią PL)
     money: Money = (lambda v: fmt_money(v, t.currency)) if foreign else _pln
     lines: list[dict[str, Any]] = []
+    departments: Mapping[str, str] = (raw or {}).get("departments") or {}  # tylko Kaufland
+    previous = None
     for line in d.lines:
+        dept = departments.get(line.name)
         hit = product is not None and line.product == product
         lines.append(
             {
+                "dept": dept if dept != previous else None,
                 "name": line.name,
                 "href": None if foreign else product_href(line.product),
                 "qty": _qty(line, money),
@@ -183,6 +194,7 @@ def detail_view(
                 "anchor": hit and not any(x["hit"] for x in lines),
             }
         )
+        previous = dept
     coupon = sum(x.coupon for x in d.lines)
     promo = sum(x.discount for x in d.lines) - coupon
     summary = [{"label": "Suma pozycji", "value": money(sum(x.total for x in d.lines))}]
@@ -200,6 +212,8 @@ def detail_view(
         "store": store,
         "account": account,
         "payment": d.payment,
+        "chain": t.chain,
+        "points": (raw or {}).get("bonusPoints") or None,
         "total": fmt_pln(t.total, 2),
         "bill_total": money(t.total_orig) if foreign and t.total_orig is not None else fmt_pln(t.total, 2),
         "flag": _flag(t),

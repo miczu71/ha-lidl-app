@@ -16,7 +16,7 @@ from typing import Any
 
 from .client.auth import jwt_payload
 
-CHAINS = ("lidl", "biedronka")
+CHAINS = ("lidl", "biedronka", "kaufland")
 _SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 
 

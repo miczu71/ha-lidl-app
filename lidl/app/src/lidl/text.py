@@ -17,8 +17,8 @@ _IN_MONTH = [
 
 
 # sieci w kolejności wyświetlania: nazwa i miejscownik („zostawiliśmy w Biedronce”)
-CHAIN_LABELS = {"lidl": "Lidl", "biedronka": "Biedronka"}
-CHAIN_WHERE = {"lidl": "w Lidlu", "biedronka": "w Biedronce"}
+CHAIN_LABELS = {"lidl": "Lidl", "biedronka": "Biedronka", "kaufland": "Kaufland"}
+CHAIN_WHERE = {"lidl": "w Lidlu", "biedronka": "w Biedronce", "kaufland": "w Kauflandzie"}
 
 
 def chain_label(chain: str) -> str:

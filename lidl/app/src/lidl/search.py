@@ -18,6 +18,7 @@ from .promotions import Promotion
 from .text import _fold, matches
 
 EAN_RE = re.compile(r"\d{8,14}")
+_PREFIX_CHAIN = {"b:": "biedronka", "k:": "kaufland"}  # reszta: Lidl
 
 
 @dataclass(frozen=True)
@@ -40,8 +41,8 @@ class _ProductSearch(Protocol):
 
 
 def ean_of(art_id: str) -> str | None:
-    """EAN z kodu `b:<EAN>` / `n:<EAN>`; nazwy zastępcze (`b:<nazwa>`) nie są EAN-em."""
-    code = art_id[2:] if art_id[:2] in ("b:", "n:") else ""
+    """EAN z kodu `b:<EAN>` / `k:<EAN>` / `n:<EAN>`; nazwy zastępcze (`b:<nazwa>`) nie są EAN-em."""
+    code = art_id[2:] if art_id[:2] in ("b:", "k:", "n:") else ""
     return code if EAN_RE.fullmatch(code) else None
 
 
@@ -75,7 +76,7 @@ def search_all(
         bought.append(
             SearchHit(
                 kind="bought",
-                chain="biedronka" if p.art_id.startswith("b:") else "lidl",
+                chain=_PREFIX_CHAIN.get(p.art_id[:2], "lidl"),
                 name=p.name,
                 key=p.art_id,
                 ean=ean_of(p.art_id),

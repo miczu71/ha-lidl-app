@@ -4,7 +4,7 @@
 {% block main %}
 <div>
   <h1 class="t">Produkty</h1>
-  <p class="lead">Co kupujemy najczęściej i ile na to wydajemy. Dane z paragonów Lidl Plus wszystkich kont.</p>
+  <p class="lead">Co kupujemy najczęściej i ile na to wydajemy. Dane z paragonów wszystkich kont.</p>
 </div>
 
 {% if status.state == 'ok' %}
@@ -26,7 +26,7 @@
 <div class="notice notice--err" role="alert">
   <span class="notice__ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 17h.01"/></svg></span>
   <div style="display: flex; flex-direction: column; gap: var(--space-3); align-items: flex-start">
-    <span>Import przerwany: Lidl nie odpowiedział albo ogranicza liczbę żądań. Postęp jest zapisany, nic się nie dubluje.</span>
+    <span>Import przerwany: sklep nie odpowiedział albo ogranicza liczbę żądań. Postęp jest zapisany, nic się nie dubluje.</span>
     <form method="post" action="{{ base }}/history/resume"><button class="ds-btn ds-btn--secondary" type="submit">Wznów teraz</button></form>
   </div>
 </div>

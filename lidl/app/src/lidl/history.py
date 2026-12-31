@@ -591,7 +591,7 @@ class ReceiptFilter:
     start: date | None = None
     end: date | None = None
     country: str | None = None  # kod kraju paragonu (`PL`, `CZ`...)
-    chain: str | None = None  # sieć paragonu (`lidl`, `biedronka`)
+    chain: str | None = None  # sieć paragonu (`lidl`, `biedronka`, `kaufland`)
 
 
 @dataclass(frozen=True)
@@ -1477,7 +1477,8 @@ class History:
         """Przetwarza ponownie paragony z zapisanej kopii (po zmianie parsera), bez pytania Lidla."""
         rows = self._db.execute(
             "SELECT t.id FROM tickets t JOIN ticket_raw r ON r.ticket_id = t.id"
-            " WHERE t.detail_version < ? AND t.country = 'PL'",
+            # kopia Kauflanda nie ma wydruku (wagi): te paragony pobiera od nowa import
+            " WHERE t.detail_version < ? AND t.country = 'PL' AND t.chain <> 'kaufland'",
             (PARSER_VERSION,),
         ).fetchall()
         done = 0
@@ -3011,7 +3012,7 @@ class History:
             s["savings"] += t.savings
             s["last_day"] = t.day
             s["accounts"][t.account] += 1
-        geo = {chain: self._store_geo(chain) for chain in ("lidl", "biedronka")}
+        geo = {chain: self._store_geo(chain) for chain in ("lidl", "biedronka", "kaufland")}
         return sorted(
             (
                 StoreStats(
@@ -3035,15 +3036,17 @@ class History:
         )
         return {code for (code,) in rows if code} - self._store_geo("lidl").keys()
 
-    def biedronka_stores_without_geo(self) -> dict[str, tuple[str, str, str]]:
-        """Sklepy Biedronki jeszcze nie geokodowane: kod → (ulica, kod pocztowy, miejscowość) z najnowszego
+    def biedronka_stores_without_geo(self, chain: str = "biedronka") -> dict[str, tuple[str, str, str]]:
+        """Sklepy Biedronki (albo Kauflanda) jeszcze nie geokodowane: kod → (ulica, kod pocztowy,
+        miejscowość) z najnowszego
         paragonu (do `geo.py`). Brak adresu (API oddaje `---`) = puste pola."""
         rows = self._db.execute(
             "SELECT t.store_code, t.store_address, t.store_postal, t.store_locality FROM tickets t"
-            " WHERE t.country = 'PL' AND t.chain = 'biedronka' AND COALESCE(t.store_code, '') <> ''"
-            " ORDER BY t.day"
+            " WHERE t.country = 'PL' AND t.chain = ? AND COALESCE(t.store_code, '') <> ''"
+            " ORDER BY t.day",
+            (chain,),
         )
-        known = self._store_geo("biedronka").keys()
+        known = self._store_geo(chain).keys()
 
         return {
             code: (_clean_addr(street), _clean_addr(postal), _clean_addr(locality))

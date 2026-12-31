@@ -16,7 +16,7 @@
   <p class="lead">{{ receipt.store }}</p>
 </div>
 <dl class="facts">
-  <div><dt>Zapłacono</dt><dd>{{ receipt.total }}{% if receipt.orig %} <span class="pr__orig">({{ receipt.orig }})</span>{% endif %}</dd></div>
+  <div><dt>Zapłacono</dt><dd>{{ receipt.total }}{% if receipt.orig %} <span class="pr__orig">({{ receipt.orig }})</span>{% endif %}{% if receipt.points %} <span class="pr__orig">+{{ receipt.points }} pkt XTRA</span>{% endif %}</dd></div>
   {% if receipt.savings %}<div><dt>Rabaty</dt><dd class="save">{{ receipt.savings }}</dd></div>{% endif %}
   <div><dt>Konto</dt><dd>{{ receipt.account }}</dd></div>
   {% if receipt.payment %}<div><dt>Płatność</dt><dd>{{ receipt.payment }}</dd></div>{% endif %}
@@ -42,13 +42,14 @@
 {% endif %}
 
 {% if receipt.lines %}
-<section class="card" aria-labelledby="poz-h">
+<section class="card{% if receipt.chain == 'kaufland' %} chain-kaufland{% endif %}" aria-labelledby="poz-h">
   <div>
     <h2 class="s" id="poz-h">Pozycje</h2>
     <p class="sum">{{ receipt.positions }}{% if receipt.hits %} · szukany produkt jest wyróżniony{% endif %}</p>
   </div>
   <ul class="rl-list">
     {% for x in receipt.lines %}
+    {% if x.dept %}<li class="rl__dept">{{ x.dept }}</li>{% endif %}
     <li class="rl{% if x.hit %} rl--hit{% endif %}"{% if x.anchor %} id="szukany"{% endif %}>
       <div class="rl__main">
         {% if x.href %}<a class="rl__name" href="{{ x.href }}">{{ x.name }}</a>{% else %}<span class="rl__name">{{ x.name }}</span>{% endif %}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- Konto Kaufland: logowanie w przeglądarce (PKCE, także przez Google) i import paragonów, z działami, rabatami i punktami XTRA na paragonie.
+- Paragony Kauflanda są w historii, filtrze sieci, miesiącach, rytmie (mapa sklepów), wyszukiwarce produktów i podziale dla Budżetu. Porównanie sieci nadal dotyczy Lidla i Biedronki.
+- Nazwa add-onu to teraz „Zakupy”.
+
 ## 1.13.1
 
 - Encja „Ostatni udany import” odświeża się co godzinę także przy ustawionych krajach dodatkowych.

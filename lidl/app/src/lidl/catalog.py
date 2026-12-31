@@ -1,7 +1,8 @@
 """Katalog cen (E6b.1): obserwacje cen z paragonów trafiają do `catalog_obs`; Frisco — `frisco_feed.py`.
 
-Produkt rozpoznajemy po EAN (Biedronka: `art_id` = `b:<EAN>`) albo po kodzie Lidla; pozycje bez żadnego
-z nich (`b:<nazwa>`) są pomijane. Cena obserwacji to cena jednostkowa po rabacie, jak w `purchase_aggregates`.
+Produkt rozpoznajemy po EAN (Biedronka: `art_id` = `b:<EAN>`, Kaufland: `k:<EAN>`) albo po kodzie Lidla;
+pozycje bez żadnego z nich (`b:<nazwa>`, `k:<nazwa>`) są pomijane. Cena obserwacji to cena jednostkowa
+po rabacie, jak w `purchase_aggregates`.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ RECEIPT = "receipt"
 
 
 def _ean(art_id: str) -> str | None:
-    code = art_id.removeprefix("b:")
+    code = art_id[2:]
     if len(code) == 14 and code.isdigit() and code[0] == "0":
         code = code[1:]  # GTIN-14 z wiodącym 0 to EAN-13
     return code if EAN_RE.fullmatch(code) else None
@@ -43,10 +44,10 @@ def _ingest(history: History, ticket_id: str | None) -> int:
     for art_id, name, quantity, unit_price, amount, day, chain in history.catalog_receipt_lines(ticket_id):
         if quantity <= 0 or amount <= 0:
             continue
-        if art_id.startswith("b:"):
+        if art_id.startswith(("b:", "k:")):
             ean = _ean(art_id)
             if ean is None:
-                if art_id.removeprefix("b:").isdigit():  # `b:<nazwa>` (towar bez kodu) to nie błąd
+                if art_id[2:].isdigit():  # `b:<nazwa>` (towar bez kodu) to nie błąd
                     skipped += 1
                 continue
             pid = history.catalog_upsert_product(ean=ean, name=name)
@@ -56,5 +57,5 @@ def _ingest(history: History, ticket_id: str | None) -> int:
         if history.catalog_add_obs(pid, RECEIPT, chain, round(amount / quantity, 2), regular, day):
             added += 1
     if skipped:
-        _log.info("katalog: pominięto %d pozycji paragonu z kodem b: spoza EAN-8..13", skipped)
+        _log.info("katalog: pominięto %d pozycji paragonu z kodem b:/k: spoza EAN-8..13", skipped)
     return added

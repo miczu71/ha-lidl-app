@@ -1,6 +1,6 @@
-# Zakupy (Lidl + Biedronka)
+# Zakupy
 
-Nieoficjalny add-on do kont Lidl Plus (Polska). Obsługuje wiele kont (np. po jednym na osobę w domu).
+Nieoficjalny add-on do kont Lidl Plus, Moja Biedronka i Kaufland (Polska). Obsługuje wiele kont (np. po jednym na osobę w domu).
 
 ## Logowanie konta
 
@@ -15,6 +15,18 @@ Lidl loguje przez stronę z captcha i kodem MFA, więc robisz to w przeglądarce
 
 Token sesji odnawia się automatycznie (Lidl wydaje nowy przy każdym odświeżeniu, add-on zapisuje go od razu).
 Jeśli sesja wygaśnie, panel poprosi o ponowne logowanie.
+
+## Konto Kaufland
+
+1. W panelu dodaj konto, wybierz sieć **Kaufland** i kliknij **Zaloguj**.
+2. Otwórz okno prywatne, narzędzia deweloperskie (F12), zakładka **Network**, zaznacz **Preserve log**.
+3. Wejdź na adres logowania z panelu i zaloguj się (można przez Google). Przeglądarka spróbuje otworzyć aplikację
+   i pokaże błąd albo nic się nie stanie — to normalne.
+4. W Network znajdź odpowiedź **302** i skopiuj nagłówek **Location** (zaczyna się od `com.kaufland.kaufland://`).
+5. Od razu wklej go w panelu i kliknij **Połącz konto**.
+
+Z konta Kaufland add-on tylko czyta paragony. Do bazy nie trafia wydruk paragonu, numer karty ani kod paragonu.
+Wagę towarów ważonych i nazwy działów add-on odczytuje z wydruku w chwili importu.
 
 ## Historia zakupów (zakładka Produkty)
 

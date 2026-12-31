@@ -383,6 +383,8 @@ a.pr:hover .pr__name { color: var(--blue); text-decoration: underline; }
 .rl-list { list-style: none; margin: 0; padding: 0; }
 .rl { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--space-3); row-gap: 2px; padding: var(--space-3) 0; border-top: 1.5px solid var(--line); scroll-margin-top: var(--space-5); }
 .rl:first-child { border-top: 0; }
+.rl__dept { padding: var(--space-4) 0 var(--space-1); color: var(--ink-muted); font: 700 13px/18px var(--font-sans); text-transform: uppercase; }
+.rl__dept + .rl { border-top: 0; }
 .rl--hit { margin: 0 calc(-1 * var(--space-3)); padding-left: var(--space-3); padding-right: var(--space-3); border-radius: var(--radius-sm); border-top-color: transparent; background: var(--blue-wash); }
 .rl--hit + .rl { border-top-color: transparent; }
 .rl__main { min-width: 0; display: flex; flex-direction: column; }

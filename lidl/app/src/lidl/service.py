@@ -17,10 +17,13 @@ from .client.auth import OAuthLogin, auth_code_from_redirect
 from .client.biedronka import BiedronkaApi, BiedronkaLogin
 from .client.biedronka import auth_code_from_redirect as biedronka_code
 from .client.exceptions import LidlPlusAuthError, LidlPlusError
+from .client.kaufland import KauflandApi, KauflandLogin
+from .client.kaufland import auth_code_from_redirect as kaufland_code
 from .settings import COUNTRY, LANGUAGE
 
 BIEDRONKA_FRESH_PAGES = 20  # limit stron listy świeżych zakupów
 BIEDRONKA_ARCHIVE_PAGES = 50  # limit stron archiwum
+CODE_FROM = {"biedronka": biedronka_code, "kaufland": kaufland_code}  # reszta: Lidl
 COUNTRY_LANGUAGE = {"PL": LANGUAGE, "CZ": "cs-CZ", "IT": "it-IT"}  # reszta: en-GB
 
 
@@ -28,19 +31,23 @@ class LidlService:
     def __init__(self, store: AccountStore, session: aiohttp.ClientSession) -> None:
         self.store = store
         self._session = session
-        self._apis: dict[tuple[str, str], LidlPlusApi | BiedronkaApi] = {}
+        self._apis: dict[tuple[str, str], LidlPlusApi | BiedronkaApi | KauflandApi] = {}
+        # Kaufland nie ma szczegółu paragonu: pełne wpisy z listy, per konto
+        self._receipts: dict[str, dict[str, dict[str, Any]]] = {}
         self._locks: dict[str, asyncio.Lock] = {}
-        self._pending: dict[str, OAuthLogin | BiedronkaLogin] = {}
+        self._pending: dict[str, OAuthLogin | BiedronkaLogin | KauflandLogin] = {}
 
     def _lock(self, slug: str) -> asyncio.Lock:
         return self._locks.setdefault(slug, asyncio.Lock())
 
     def begin_login(self, slug: str) -> str:
-        """Nowa sesja PKCE dla konta; zwraca adres logowania na stronie Lidla."""
+        """Nowa sesja PKCE dla konta; zwraca adres logowania na stronie sieci."""
         account = self.store.get(slug)
-        login: OAuthLogin | BiedronkaLogin
+        login: OAuthLogin | BiedronkaLogin | KauflandLogin
         if account.chain == "biedronka":
             login = BiedronkaLogin(self._session)
+        elif account.chain == "kaufland":
+            login = KauflandLogin(self._session)
         else:
             login = OAuthLogin(self._session, country=COUNTRY, language=LANGUAGE)
         self._pending[slug] = login
@@ -56,11 +63,12 @@ class LidlService:
         if login is None or login.verifier is None:
             raise LidlPlusAuthError("no_pending_login")
         chain = self.store.get(slug).chain
-        code = biedronka_code(pasted) if chain == "biedronka" else auth_code_from_redirect(pasted)
+        code = CODE_FROM.get(chain, auth_code_from_redirect)(pasted)
         tokens = await login.exchange_code(code, login.verifier)
         async with self._lock(slug):
             self.store.save_tokens(slug, tokens)
             self._drop_apis(slug)
+            self._receipts.pop(slug, None)  # ponowne logowanie może być na inne konto
         self._pending.pop(slug, None)
         await self.check(slug)
 
@@ -81,6 +89,14 @@ class LidlService:
                     self._drop_apis(slug)
 
                 api = BiedronkaApi(self._session, account.access_token or "", account.refresh_token, save_b)
+                self._apis[(slug, country)] = api
+                return api
+            if account.chain == "kaufland":
+
+                async def save_k(tokens: dict[str, str]) -> None:
+                    self.store.save_tokens(slug, tokens)  # instancja zostaje: ma już nowe tokeny i `sub`
+
+                api = KauflandApi(self._session, account.access_token or "", account.refresh_token, save_k)
                 self._apis[(slug, country)] = api
                 return api
 
@@ -108,8 +124,8 @@ class LidlService:
         return api
 
     async def _lidl_api(self, slug: str) -> LidlPlusApi:
-        """API Lidla; konto Biedronki nie ma kuponów, loterii ani nagród."""
-        if self.store.get(slug).chain == "biedronka":
+        """API Lidla; konta innych sieci nie mają kuponów, loterii ani nagród."""
+        if self.store.get(slug).chain != "lidl":
             raise LidlPlusError("not_supported")
         api = await self._api(slug)
         assert isinstance(api, LidlPlusApi)
@@ -122,6 +138,9 @@ class LidlService:
             if isinstance(api, BiedronkaApi):
                 await api.transactions(1)
                 return
+            if isinstance(api, KauflandApi):
+                await api.ping()
+                return
             if not await api.loyalty_id():
                 raise LidlPlusAuthError("no_loyalty_card")
 
@@ -130,6 +149,10 @@ class LidlService:
             api = await self._api(slug, country)
             if isinstance(api, BiedronkaApi):
                 return await _biedronka_tickets(api, year_offset)
+            if isinstance(api, KauflandApi):
+                if year_offset > 0:  # jedna lista z całą historią
+                    raise LidlPlusError("http_400", status=400)
+                return [_kaufland_row(r) for r in (await self._kaufland_receipts(slug, api)).values()]
             return await api.tickets(year_offset)  # type: ignore[no-any-return]
 
     async def ticket(self, slug: str, ticket_id: str, country: str = COUNTRY) -> dict[str, Any]:
@@ -137,7 +160,21 @@ class LidlService:
             api = await self._api(slug, country)
             if isinstance(api, BiedronkaApi):
                 return await api.transaction_details(ticket_id.removeprefix("b:"))
+            if isinstance(api, KauflandApi):
+                key = ticket_id.removeprefix("k:")
+                found = self._receipts.get(slug, {}).get(key)
+                if found is None:
+                    found = (await self._kaufland_receipts(slug, api)).get(key)
+                if found is None:
+                    raise LidlPlusError("http_404", status=404)
+                return found
             return await api.ticket(ticket_id)  # type: ignore[no-any-return]
+
+    async def _kaufland_receipts(self, slug: str, api: KauflandApi) -> dict[str, dict[str, Any]]:
+        rows = await api.transactions()
+        found = {str(r["id"]): r for r in rows if r.get("id") is not None and r.get("timestamp")}
+        self._receipts[slug] = found
+        return found
 
     async def promotions(self, slug: str) -> dict[str, Any]:
         async with self._lock(slug):
@@ -159,6 +196,7 @@ class LidlService:
         async with self._lock(slug):
             self.store.delete(slug)
             self._drop_apis(slug)
+            self._receipts.pop(slug, None)
         self._pending.pop(slug, None)
 
 
@@ -183,3 +221,17 @@ async def _biedronka_tickets(api: BiedronkaApi, year_offset: int) -> list[dict[s
         for r in rows
         if r.get("id") is not None and r.get("date")
     ]
+
+
+def _kaufland_row(receipt: dict[str, Any]) -> dict[str, Any]:
+    """Wiersz listy paragonów; kwoty Kauflanda są w groszach."""
+    store = receipt.get("store")
+    return {
+        "id": f"k:{receipt['id']}",
+        "date": receipt["timestamp"],
+        "totalAmount": round(float(receipt.get("sum") or 0) / 100, 2),
+        "savings": round(float(receipt.get("saving") or 0) / 100, 2),
+        "couponsUsedCount": 0,
+        "storeCode": str(store.get("id") or "") or None if isinstance(store, dict) else None,
+        "articlesCount": -1,
+    }

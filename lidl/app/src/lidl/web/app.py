@@ -135,7 +135,7 @@ MESSAGES = {
     "checked": ("ok", "Połączenie działa."),
     "deleted": ("ok", "Konto usunięte."),
     "expired": ("err", "Sesja wygasła. Zaloguj to konto ponownie."),
-    "offline": ("err", "Brak połączenia z Lidl. Spróbuj za chwilę."),
+    "offline": ("err", "Brak połączenia ze sklepem. Spróbuj za chwilę."),
     "store": ("ok", "Sklep zapisany. Ceny odczytam rano albo od razu przyciskiem."),
     "store_bad": ("err", "Nieznany sklep. Wybierz jeden z listy."),
     "shelf_ok": ("ok", "Ceny półkowe odczytane."),
@@ -166,7 +166,7 @@ def _savings_fetched(history: History) -> datetime | None:
 
 def _login_error(err: Exception) -> str:
     if isinstance(err, LidlPlusCannotConnect):
-        return "Brak połączenia z Lidl. Zaloguj się od nowa, gdy sieć wróci."
+        return "Brak połączenia ze sklepem. Zaloguj się od nowa, gdy sieć wróci."
     return LOGIN_ERRORS.get(str(err), "Logowanie nie powiodło się. Zaloguj się od nowa.")
 
 
@@ -201,7 +201,7 @@ def create_app(settings: Settings) -> FastAPI:
                     await chain_savings.refresh_accounts(history, service)
                 except Exception:
                     log.exception("Oszczędzanie Biedronki: odświeżenie kont nieudane")
-                if len(history.has_chains()) >= 2:
+                if {"lidl", "biedronka"} <= history.has_chains():
                     try:
                         await chain_pairs.propose(history, session, settings)
                     except Exception:
@@ -332,7 +332,7 @@ def create_app(settings: Settings) -> FastAPI:
     def render(request: Request, name: str, status_code: int = 200, **ctx: Any) -> Response:
         alert = bool(getattr(request.app.state, "problems", None))  # kropka przy zakładce Status (E23.3)
         chains_present = request.app.state.history.has_chains()
-        multi_chain = len(chains_present) >= 2  # chip „Sieci” (E28.4.2)
+        multi_chain = {"lidl", "biedronka"} <= chains_present  # chip „Sieci” (E28.4.2)
         return templates.TemplateResponse(
             request,
             name,
@@ -1115,7 +1115,10 @@ def create_app(settings: Settings) -> FastAPI:
         d = history.ticket(ticket_id)
         if d is None:
             return render(request, "receipt.html", receipt=None, back=back, status_code=404)
-        view = detail_view(d, account_labels(request), produkt or None, lambda a: purchases_href(request, a))
+        raw = history.raw_detail(ticket_id) if d.ticket.chain == "kaufland" else None  # działy i punkty
+        view = detail_view(
+            d, account_labels(request), produkt or None, lambda a: purchases_href(request, a), raw
+        )
         parts = history.receipt_parts(ticket_id) if d.lines else {}
         split = [(CATEGORY_LABELS[c], fmt_pln(v, 2)) for c, v in sorted(parts.items(), key=lambda p: -p[1])]
         return render(
@@ -1367,9 +1370,9 @@ def create_app(settings: Settings) -> FastAPI:
         }
 
     def chains_history(request: Request) -> History | None:
-        """Zakładka „Sieci” istnieje tylko przy paragonach obu sieci."""
+        """Zakładka „Sieci” porównuje Lidla z Biedronką, więc istnieje tylko przy paragonach obu."""
         history: History = request.app.state.history
-        return history if len(history.has_chains()) >= 2 else None
+        return history if {"lidl", "biedronka"} <= history.has_chains() else None
 
     @app.get("/sieci")
     async def chains_page(request: Request, kat: str | None = None, m: str = "") -> Response:
