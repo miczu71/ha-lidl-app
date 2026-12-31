@@ -495,7 +495,9 @@ def test_coupons_are_split_by_store(client: TestClient) -> None:
     assert "kupony-osoba-1" not in page and "Efekt kuponów" not in page
     assert page.index("Kupon na mleko") < page.index("Inny kupon")  # dopasowane na górze
     assert page.count("kupujesz") == 1
-    assert 'action="/kupony/osoba-3/B/aktywuj"' in page
+    assert 'hx-post="/kupony/osoba-3/B/aktywuj"' in page
+    assert 'id="k-osoba-3-B"' in page and 'id="kt-sum-osoba-3"' in page  # cele podmiany po „Aktywuj”
+    assert "Tylko dzisiaj" not in page and 'hx-trigger="every 3s"' not in page
 
 
 def test_kaufland_page_tabs_for_two_accounts_and_today(client: TestClient) -> None:
