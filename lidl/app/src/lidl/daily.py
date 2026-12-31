@@ -26,6 +26,7 @@ from .rewards import Rewards, RewardsRunner
 from .shelf_prices import RefreshResult, ShelfOffer, shelf_offers
 from .shopdays import is_shopping_day
 from .sync import HistorySync
+from .text import chain_label
 
 log = logging.getLogger(__name__)
 
@@ -152,6 +153,14 @@ class DailyJob:
         """Połączone konta Lidla: kupony i nagrody Lidl Plus (Biedronka ich nie ma)."""
         return [(a.slug, a.label) for a in self._store.list() if a.connected and a.chain == "lidl"]
 
+    def _kaufland_accounts(self) -> list[tuple[str, str]]:
+        """Połączone konta Kauflanda (nazwa z siecią): kupony tylko pobierane, bez aktywacji."""
+        return [
+            (a.slug, f"{a.label} ({chain_label(a.chain)})")
+            for a in self._store.list()
+            if a.connected and a.chain == "kaufland"
+        ]
+
     def _import_slugs(self) -> list[str]:
         """Wszystkie połączone konta (obie sieci): import paragonów."""
         return [a.slug for a in self._store.list() if a.connected]
@@ -270,6 +279,8 @@ class DailyJob:
         try:
             results = await self._runner.run_all(accounts, dry_run=self.dry_run)
             rewards = await self._rewards.run_all(accounts)
+            kaufland = self._kaufland_accounts()
+            await self._kaufland_coupons(kaufland)
         finally:
             self.running = False
         self.last_check = datetime.now()
@@ -285,7 +296,7 @@ class DailyJob:
         notified = await notify.send(self._session, message) if message else False
         if notified and not self.dry_run:
             self._history.mark_watched_sent(fresh, datetime.now().isoformat())
-        await self._watched(dict(accounts), promos, sent)
+        await self._watched(dict(accounts + kaufland), promos, sent)
         statuses = Counter(a.status for r in results.values() for a in r.activations if a.new)
         return {
             "promotions": len(promos),
@@ -293,6 +304,19 @@ class DailyJob:
             "rewards": len(rewards),
             "notified": notified,
         }
+
+    async def _kaufland_coupons(self, accounts: list[tuple[str, str]]) -> None:
+        """Poza wynikami: bez porannego powiadomienia i oceny karty. Błąd jednego konta nie zatrzymuje
+        pozostałych ani przebiegu."""
+        for slug, label in accounts:
+            try:
+                await self._runner.run_all([(slug, label)], dry_run=self.dry_run, auto=False)
+            except Exception as err:
+                log.exception("Kupony Kauflanda konta %s: przebieg nieudany", slug)
+                self._history.log_event(
+                    "coupons", "error", f"Kupony {slug}: przebieg przerwany ({type(err).__name__})",
+                    {"account": slug, "auth": False},
+                )  # fmt: skip
 
     async def _watched(self, labels: dict[str, str], promos: list[Promotion], sent: set[str]) -> None:
         """Osobne powiadomienie o kuponach i promocjach na obserwowane produkty (E15); każdy kupon konta

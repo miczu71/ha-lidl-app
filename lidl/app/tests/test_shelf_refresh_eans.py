@@ -61,7 +61,7 @@ def _row(ean: str, fetched: datetime) -> ShelfPrice:
 def test_schema_v17_and_migration_from_v16_keeps_backup_once(tmp_path: Path) -> None:
     path = tmp_path / "h.db"
     h = History(path)
-    assert SCHEMA_VERSION == 18
+    assert SCHEMA_VERSION == 19
     del h
     db = sqlite3.connect(path)
     db.execute("DROP TABLE shelf_absent")
@@ -69,7 +69,7 @@ def test_schema_v17_and_migration_from_v16_keeps_backup_once(tmp_path: Path) -> 
     db.commit()
     db.close()
     h = History(path)
-    assert h._db.execute("PRAGMA user_version").fetchone()[0] == 18
+    assert h._db.execute("PRAGMA user_version").fetchone()[0] == 19
     assert (tmp_path / "h.db.pre-absent").exists()
     assert h._db.execute("SELECT COUNT(*) FROM shelf_absent").fetchone()[0] == 0
     (tmp_path / "h.db.pre-absent").unlink()

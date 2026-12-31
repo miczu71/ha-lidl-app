@@ -25,7 +25,7 @@ Jeśli sesja wygaśnie, panel poprosi o ponowne logowanie.
 4. W Network znajdź odpowiedź **302** i skopiuj nagłówek **Location** (zaczyna się od `com.kaufland.kaufland://`).
 5. Od razu wklej go w panelu i kliknij **Połącz konto**.
 
-Z konta Kaufland add-on tylko czyta paragony. Do bazy nie trafia wydruk paragonu, numer karty ani kod paragonu.
+Z konta Kaufland add-on czyta paragony i kupony; jedyny zapis to aktywacja kuponu przyciskiem **Aktywuj**. Do bazy nie trafia wydruk paragonu, numer karty ani kod paragonu.
 Wagę towarów ważonych i nazwy działów add-on odczytuje z wydruku w chwili importu.
 
 ## Historia zakupów (zakładka Produkty)
@@ -92,6 +92,14 @@ aktywuje — panel i powiadomienie pokazują tylko, co zostałoby aktywowane.
 
 Produkt oznaczony „bez kodu kuponu” znamy tylko ze starszych paragonów, bez numeru artykułu, którym posługują się
 kupony — do niego kuponu nie dopasujemy.
+
+### Kupony Kauflanda
+
+Raz dziennie, przy porannym przebiegu, add-on pobiera też kupony każdego połączonego konta Kaufland. **Sam ich nie
+aktywuje** (opcja **Automatyczna aktywacja kuponów** dotyczy tylko Lidl Plus) — aktywujesz je przyciskiem **Aktywuj**;
+udana aktywacja to taka, którą potwierdza ponowny odczyt listy. Kupony kosztujące punkty nie są pokazywane ani
+aktywowane. Znacznik **kupujesz** mają kupony na produkty z Waszych paragonów: dopasowanie idzie po numerze artykułu
+z adresu zdjęcia kuponu, więc nie każdy kupon na kupowany produkt go dostanie.
 
 ## Nagrody: zdrapki i Kupon Plus (zakładka Kupony)
 

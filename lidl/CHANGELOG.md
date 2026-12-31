@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.16.0
+
+- Kupony Kauflanda w zakładce „Kupony”: karta konta pokazuje je raz dziennie (przy porannym przebiegu), a kupony na produkty, które były na paragonach, stoją na górze ze znacznikiem „kupujesz”.
+- Kupony Kauflanda aktywuje się tylko przyciskiem „Aktywuj” — także przy włączonej automatycznej aktywacji. Kupony płatne punktami nie są pokazywane ani aktywowane.
+- Kupony Kauflanda nie wchodzą do porannego powiadomienia o kuponach, oceny „którą kartę zeskanować”, skuteczności kuponów ani wyszukiwarki; kupon na obserwowany produkt trafia do osobnego powiadomienia o obserwowanych. W „Efekcie kuponów” kwota promocji nie obejmuje teraz rabatów z paragonów Kauflanda.
+- Paragony Kauflanda są raz pobierane ponownie (numer artykułu do dopasowania kuponów); przed tym powstaje kopia bazy `.pre-kaufland-itemno`.
+- Zakładka „Sieci”: znacznik sieci w tabeli porównania nie łamie się w środku słowa.
+
 ## 1.15.0
 
 - Zakładka „Sieci” porównuje ceny trzech sieci: Lidla, Biedronki i Kauflanda. Wystarczą paragony Lidla i jednej z pozostałych.

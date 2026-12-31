@@ -1,4 +1,4 @@
-"""Kupony Lidl Plus: odczyt listy, wybór do aktywacji i aktywacja (E3; rozpoznanie w docs/PLAN_E3_kupony.md).
+"""Kupony Lidl Plus i Kauflanda: odczyt, wybór do aktywacji, aktywacja (E3; docs/PLAN_E3_kupony.md).
 
 - Bierzemy tylko sekcje AllStores i SSC. Aktywujemy kupon produktowy, gdy któryś kod jest na liście
   „Kupowane regularnie” (`History.coupon_candidates()`, włączone). Kupony ogólne (bez kodów artykułów, np.
@@ -8,6 +8,8 @@
 - Aktywacja jest dwuetapowa: pierwszy POST po `id` z listy może się nie udać, ale tworzy egzemplarz kuponu
   konta z nowym `id` (ten sam `promotionId`); wtedy ponawiamy raz z nowym `id`.
 - Przebieg próbny (`dry_run`) nic nie wysyła do Lidla, tylko zapisuje, co byłoby aktywowane.
+- Kaufland (E34.3): `LidlService` zwraca jego kupony w kształcie Lidla (`kaufland_coupons`); przebieg
+  z `auto=False` tylko pobiera i zapisuje, aktywacja wyłącznie ręcznie (`activate_one`).
 """
 
 from __future__ import annotations
@@ -137,12 +139,14 @@ class CouponRunner:
         self._sleep = sleep
         self._now = now
 
-    async def run_all(self, accounts: list[tuple[str, str]], *, dry_run: bool) -> dict[str, AccountReport]:
+    async def run_all(
+        self, accounts: list[tuple[str, str]], *, dry_run: bool, auto: bool = True
+    ) -> dict[str, AccountReport]:
         """Wszystkie konta (slug, nazwa); błąd jednego konta (np. wygasła sesja) nie blokuje innych."""
         out: dict[str, AccountReport] = {}
         for slug, label in accounts:
             try:
-                out[label] = report = await self.run(slug, dry_run=dry_run)
+                out[label] = report = await self.run(slug, dry_run=dry_run, auto=auto)
             except LidlPlusError as err:
                 log.warning("Kupony konta %s: przebieg przerwany (%s)", slug, err)
                 self._history.log_event(
@@ -157,9 +161,10 @@ class CouponRunner:
             )  # fmt: skip
         return out
 
-    async def run(self, slug: str, *, dry_run: bool) -> AccountReport:
+    async def run(self, slug: str, *, dry_run: bool, auto: bool = True) -> AccountReport:
         """Pobiera kupony konta, zapisuje je i aktywuje wybrane; błąd jednego kuponu nie przerywa reszty,
-        błąd autoryzacji, sieci, limitu lub serwera — tak (jak przy paragonach)."""
+        błąd autoryzacji, sieci, limitu lub serwera — tak (jak przy paragonach). `auto=False`: tylko pobranie
+        i zapis, nic nie jest wybierane ani aktywowane."""
         now = self._now()
         coupons = parse_coupons(await self._source.promotions(slug))
         previous = {c["promotion_id"]: c["status"] for c in self._history.account_coupons(slug)}
@@ -167,7 +172,7 @@ class CouponRunner:
         candidates = self._history.coupon_candidates(now.date())
         codes = {c.art_id for c in candidates if c.enabled}
         weights = {c.art_id: c.purchases for c in candidates if c.matchable}
-        chosen = [c for c in coupons if should_activate(c, codes, now)]
+        chosen = [c for c in coupons if auto and should_activate(c, codes, now)]
         done = {} if dry_run else await self._activate(slug, [(c.promotion_id, c.coupon_id) for c in chosen])
         statuses = [
             (c.promotion_id, "would" if dry_run else "activated" if c.promotion_id in done else "failed")

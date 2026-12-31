@@ -30,6 +30,7 @@ from .fx import currency_code
 from .packsize import base_name, pack_size
 from .receipt import PARSER_VERSION
 from .receipt_html import ParsedReceipt
+from .receipt_kaufland import item_numbers
 from .savings import (
     CouponRow,
     PromoGroup,
@@ -56,7 +57,9 @@ def elapsed_ms(began: float) -> int:
     return round((monotonic() - began) * 1000)
 
 
-SCHEMA_VERSION = 18
+SCHEMA_VERSION = 19
+# konto należy do jednej sieci, więc sieć konta widać po jego paragonach
+_NOT_KAUFLAND = "account NOT IN (SELECT account FROM tickets WHERE chain = 'kaufland')"
 _PAIR_BACK_TO_PROPOSED = "SET status = 'proposed', lidl_art_id = NULL, source = 'ai', decided_at = NULL"
 FOREIGN_PARSER_VERSION = 1  # własna wersja szczegółów zagranicznych (PARSER_VERSION dotyczy tylko PL)
 CANDIDATE_MIN_PURCHASES = 3
@@ -996,6 +999,8 @@ class History:
             self._migrate_v16(path)
         if has_tables and version < 18:
             self._migrate_v17(path)
+        if has_tables and version < 19:
+            self._migrate_v18(path)
         self._db.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
         self._bulk = False
         self._memo: dict[tuple[Any, ...], Any] = {}
@@ -1141,6 +1146,17 @@ class History:
             self._db.backup(dest)
         finally:
             dest.close()
+
+    def _migrate_v18(self, path: Path) -> None:
+        """v18 → v19: paragony Kauflanda pobierane ponownie (`itemno` do kuponów); kopia
+        `.pre-kaufland-itemno`."""
+        if not self._db.execute(
+            "SELECT 1 FROM pragma_table_info('tickets') WHERE name = 'detail_version'"
+        ).fetchone():
+            return
+        self._backup(path, ".pre-kaufland-itemno")
+        with self._db:
+            self._db.execute("UPDATE tickets SET detail_version = 0 WHERE chain = 'kaufland'")
 
     def _migrate_v17(self, path: Path) -> None:
         """v17 → v18: paragony Kauflanda pobierane ponownie (działy alkoholi); kopia `.pre-kaufland-dept`."""
@@ -1497,6 +1513,21 @@ class History:
             return None
         detail: dict[str, Any] = json.loads(zlib.decompress(row[0]))
         return detail
+
+    def kaufland_item_keys(self) -> dict[str, list[str]]:
+        """Numer artykułu (`itemno`) → kody `k:` z zapisanych paragonów Kauflanda (kupony, E34.3)."""
+
+        def compute() -> dict[str, list[str]]:
+            found: dict[str, set[str]] = {}
+            for (data,) in self._db.execute(
+                "SELECT r.data FROM ticket_raw r JOIN tickets t ON t.id = r.ticket_id"
+                " WHERE t.chain = 'kaufland'"
+            ):
+                for number, code in item_numbers(json.loads(zlib.decompress(data))):
+                    found.setdefault(number, set()).add(code)
+            return {number: sorted(codes) for number, codes in found.items()}
+
+        return self._cached(("kaufland-items",), compute)
 
     def reparse(self, parse: Callable[[dict[str, Any]], ParsedReceipt]) -> int:
         """Przetwarza ponownie paragony z zapisanej kopii (po zmianie parsera), bez pytania Lidla."""
@@ -2181,7 +2212,7 @@ class History:
         ważności ISO); bez powtórzeń, po tytule (E31.2, wyszukiwarka)."""
         rows = self._db.execute(
             "SELECT DISTINCT title, substr(valid_to, 1, 10) FROM coupons"
-            " WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? ORDER BY title",
+            f" WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? AND {_NOT_KAUFLAND} ORDER BY title",
             (today.isoformat(),),
         )
         return [(title, valid_to) for title, valid_to in rows]
@@ -2228,7 +2259,7 @@ class History:
             " SUM(CASE WHEN t.day > :s AND t.day <= :e THEN i.discount END),"
             " SUM(CASE WHEN t.day >= :b0 AND t.day < :b1 THEN i.coupon END),"
             " SUM(CASE WHEN t.day >= :b0 AND t.day < :b1 THEN i.discount END)"
-            " FROM items i JOIN tickets t ON t.id = i.ticket_id",
+            " FROM items i JOIN tickets t ON t.id = i.ticket_id WHERE t.chain <> 'kaufland'",
             {
                 "s": (today - timedelta(days=EFFECT_DAYS)).isoformat(),
                 "e": today.isoformat(),
@@ -2255,7 +2286,7 @@ class History:
         out = []
         rows = self._db.execute(
             "SELECT account, title, discount, valid_from, valid_to, article_ids FROM coupons"
-            " WHERE activated = 1 AND valid_to >= ? ORDER BY valid_to DESC, title",
+            f" WHERE activated = 1 AND valid_to >= ? AND {_NOT_KAUFLAND} ORDER BY valid_to DESC, title",
             (since.astimezone(UTC).isoformat() if since else "",),
         ).fetchall()
         for account, title, discount, valid_from, valid_to, codes in rows:

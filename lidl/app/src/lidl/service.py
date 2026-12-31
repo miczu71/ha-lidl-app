@@ -8,10 +8,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import aiohttp
 
+from . import kaufland_coupons
 from .accounts import AccountStore
 from .client.api import LidlPlusApi
 from .client.auth import OAuthLogin, auth_code_from_redirect
@@ -38,6 +41,8 @@ class LidlService:
         self._apis: dict[tuple[str, str], LidlPlusApi | BiedronkaApi | KauflandApi] = {}
         # Kaufland nie ma szczegółu paragonu: pełne wpisy z listy, per konto
         self._receipts: dict[str, dict[str, dict[str, Any]]] = {}
+        # `itemno` z paragonów → kody `k:` (dopasowanie kuponów); `web/app.py` podpina `History`
+        self.item_keys: Callable[[], dict[str, list[str]]] = dict
         self._locks: dict[str, asyncio.Lock] = {}
         self._pending: dict[str, OAuthLogin | BiedronkaLogin | KauflandLogin] = {}
 
@@ -187,6 +192,9 @@ class LidlService:
 
     async def promotions(self, slug: str) -> dict[str, Any]:
         async with self._lock(slug):
+            if self.store.get(slug).chain == "kaufland":
+                api = await self._api(slug)
+                return kaufland_coupons.to_payload(await api.coupons(), self.item_keys(), datetime.now(UTC))
             return await (await self._lidl_api(slug)).promotions_list()
 
     async def lotteries(self, slug: str) -> Any:
@@ -199,6 +207,9 @@ class LidlService:
 
     async def activate(self, slug: str, coupon_id: str) -> None:
         async with self._lock(slug):
+            if self.store.get(slug).chain == "kaufland":
+                await _activate_kaufland(await self._api(slug), coupon_id)
+                return
             await (await self._lidl_api(slug)).activate_promotion(coupon_id)
 
     async def delete(self, slug: str) -> None:
@@ -207,6 +218,29 @@ class LidlService:
             self._drop_apis(slug)
             self._receipts.pop(slug, None)
         self._pending.pop(slug, None)
+
+
+async def _activate_kaufland(api: KauflandApi, gcn: str) -> None:
+    """Aktywacja tylko darmowego kuponu z listy czytanej tuż przed wysłaniem; sukces potwierdza dopiero
+    kolejny odczyt. Odmowy mają status 409: to błąd jednego kuponu, nie sesji (`sync.is_fatal`)."""
+
+    async def current() -> list[dict[str, Any]]:
+        rows = kaufland_coupons.raw_coupons(await api.coupons())
+        return [c for c in rows if str(c.get("gcn")) == gcn]
+
+    found = await current()
+    if not found:
+        raise LidlPlusError("coupon_not_found", status=409)
+    if not all(kaufland_coupons.is_free(c) for c in found):
+        raise LidlPlusError("coupon_costs_points", status=409)
+    if any(kaufland_coupons.is_active(c) for c in found):
+        return
+    coupon = found[0]
+    if coupon.get("buttonActive") is not True or coupon.get("status") == kaufland_coupons.USED:
+        raise LidlPlusError("coupon_not_activatable", status=409)
+    await api.activate_coupon(gcn, coupon.get("exchangeRuleNumber"))
+    if not any(kaufland_coupons.is_active(c) for c in await current()):
+        raise LidlPlusError("coupon_not_activated", status=409)
 
 
 async def _biedronka_tickets(api: BiedronkaApi, year_offset: int) -> list[dict[str, Any]]:

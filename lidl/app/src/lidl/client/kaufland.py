@@ -1,4 +1,4 @@
-"""Klient konta Kaufland: logowanie PKCE (cidaas) i odczyt paragonów (tylko GET).
+"""Klient konta Kaufland: logowanie PKCE (cidaas), odczyt paragonów i kuponów, aktywacja kuponu.
 
 Stałe i przepływ z kaufland-cli (MIT, zob. THIRD_PARTY_NOTICES.md). Logowanie odbywa się w przeglądarce
 użytkownika; add-on dostaje tylko adres `com.kaufland.kaufland://…?code=…` i wymienia kod na tokeny.
@@ -14,6 +14,7 @@ import logging
 import secrets
 import time
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import parse_qs, quote, urlencode, urlparse
 
@@ -29,6 +30,7 @@ AUTHZ_URL = f"{AUTH_BASE}/authz-srv/authz"
 TOKEN_URL = f"{AUTH_BASE}/token-srv/token"
 USERINFO_URL = f"{AUTH_BASE}/users-srv/userinfo"
 API_BASE = "https://p.crm-dynamics.schwarz"
+APP_BASE = "https://app.kaufland.net/kapp/api"  # kupony
 CIDAAS_CLIENT_ID = "fb1b425b-ab2f-4140-aef9-20263b6cfa49"
 LOYALTY_CLIENT_ID = "88207bfc-780b-400d-92ee-893ae72dab40"
 REDIRECT_URI = "com.kaufland.kaufland://oauth/callback"
@@ -41,6 +43,7 @@ PAGE_SIZE = 50
 MAX_PAGES = 100  # bezpiecznik: 5000 paragonów
 
 SaveTokens = Callable[[dict[str, str]], Awaitable[None]]
+_APP_HEADERS = {"app-platform": "Android", "app-version": APP_VERSION, "countryCode": COUNTRY}
 
 
 def authorization_url(challenge: str, state: str) -> str:
@@ -173,23 +176,27 @@ class KauflandApi:
         if self._save_tokens:
             await self._save_tokens(tokens)
 
-    async def _get(
+    async def _request(
         self,
+        method: str,
         url: str,
         params: dict[str, Any] | None = None,
         headers: dict[str, str] | None = None,
+        body: dict[str, Any] | None = None,
         *,
         refreshed: bool = False,
-    ) -> Any:
+    ) -> str:
+        """Treść odpowiedzi; po 401 jedno odświeżenie tokenu i jedno ponowienie."""
         sent = {
             "Accept": "application/json",
             "Authorization": f"Bearer {self._access_token}",
             **(headers or {}),
         }
+        extra = {} if body is None else {"json": body}
         try:
-            async with self._session.request("GET", url, params=params, headers=sent) as resp:
+            async with self._session.request(method, url, params=params, headers=sent, **extra) as resp:
                 status = resp.status
-                body = await resp.text()
+                text = await resp.text()
         except TimeoutError as err:
             raise LidlPlusCannotConnect("timeout") from err
         except aiohttp.ClientError as err:
@@ -198,13 +205,37 @@ class KauflandApi:
             if refreshed:
                 raise LidlPlusAuthError("unauthorized")
             await self._refresh()
-            return await self._get(url, params, headers, refreshed=True)
+            return await self._request(method, url, params, headers, body, refreshed=True)
         if status >= 400:
             raise LidlPlusError(f"http_{status}", status=status)
+        return text
+
+    async def _get(
+        self, url: str, params: dict[str, Any] | None = None, headers: dict[str, str] | None = None
+    ) -> Any:
+        text = await self._request("GET", url, params, headers)
         try:
-            return json.loads(body)
+            return json.loads(text)
         except ValueError as err:
-            raise LidlPlusError("bad_json", status=status) from err
+            raise LidlPlusError("bad_json", status=200) from err
+
+    async def coupons(self) -> Any:
+        await self.ensure_fresh_token()
+        return await self._get(f"{APP_BASE}/v2/loyalty/coupons", headers=_APP_HEADERS)
+
+    async def activate_coupon(self, gcn: str, exchange_rule_number: Any) -> None:
+        """Wysyła zdarzenie aktywacji; skutek sprawdza wywołujący na świeżej liście."""
+        await self.ensure_fresh_token()
+        stamp = datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        event = {"Gcn": gcn, "EventType": 0, "Timestamp": stamp, "RedemptionPoint": ""}
+        if exchange_rule_number is not None:
+            event["ExchangeRuleNumber"] = exchange_rule_number
+        await self._request(
+            "POST",
+            f"{APP_BASE}/v1/loyalty/coupon/modify",
+            headers=_APP_HEADERS,
+            body={"Country": COUNTRY, "Events": [event]},
+        )
 
     async def user_id(self) -> str:
         """`sub` z userinfo (raz na instancję) — identyfikator klienta w adresie paragonów."""

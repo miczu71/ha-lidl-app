@@ -24,7 +24,7 @@ _AFTER_NAME = re.compile(r"(?:\*\s*)?(?:-?\d+,\d{2,3}(?![\d%])|\d+\s*[*x×])", r
 
 _RECEIPT_KEYS = ("id", "timestamp", "currency", "sum", "saving", "bonusPoints")
 _STORE_KEYS = ("id", "name", "street", "city")
-_POSITION_KEYS = ("name", "quantity", "quantityUnit", "unitPrice", "total", "gtin")
+_POSITION_KEYS = ("name", "quantity", "quantityUnit", "unitPrice", "total", "gtin", "itemno")
 
 
 def money(value: Any) -> float:
@@ -54,6 +54,20 @@ def _positions(receipt: dict[str, Any], key: str) -> list[dict[str, Any]]:
 
 def _name(position: dict[str, Any]) -> str:
     return str(position.get("name") or "").strip()
+
+
+def _product_key(position: dict[str, Any]) -> str:
+    gtin = str(position.get("gtin") or "").strip()
+    return f"k:{gtin or _name(position).lower()}"
+
+
+def item_numbers(receipt: dict[str, Any]) -> list[tuple[str, str]]:
+    """(numer artykułu `itemno`, kod produktu) pozycji, które mają numer."""
+    return [
+        (number, _product_key(p))
+        for p in _positions(receipt, "positions")
+        if (number := str(p.get("itemno") or "").strip())
+    ]
 
 
 def _printed_lines(receipt: dict[str, Any]) -> list[str]:
@@ -163,10 +177,9 @@ def parse_kaufland(receipt: dict[str, Any]) -> ParsedReceipt:
             discount = round(paid - total, 2)
             promos = position.get("promotions")
             descriptions = [str(p.get("desc") or "").strip() for p in promos or [] if isinstance(p, dict)]
-            gtin = str(position.get("gtin") or "").strip()
             parsed.items.append(
                 ReceiptItem(
-                    art_id=f"k:{gtin or name.lower()}",
+                    art_id=_product_key(position),
                     name=name,
                     quantity=sign * abs(quantity),
                     unit_price=unit_price,

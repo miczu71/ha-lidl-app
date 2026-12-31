@@ -83,7 +83,7 @@ async def test_service_rejects_other_chain_calls_and_uses_kaufland_login(
 ) -> None:
     async with aiohttp.ClientSession() as session:
         svc, slug = _service(tmp_path, monkeypatch, session)
-        for call in (svc.promotions(slug), svc.lotteries(slug), svc.activate(slug, "c"), svc.chain_api(slug)):
+        for call in (svc.lotteries(slug), svc.coupon_plus(slug), svc.chain_api(slug)):
             with pytest.raises(LidlPlusError, match="not_supported"):
                 await call
         assert "account.kaufland.com" in svc.begin_login(slug)

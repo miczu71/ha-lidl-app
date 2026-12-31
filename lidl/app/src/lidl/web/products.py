@@ -11,7 +11,7 @@ from lidl.accounts import Account
 from lidl.history import ADDON_START, EFFECT_DAYS, CouponCandidate, History, RankedProduct
 from lidl.rewards import Rewards
 from lidl.sync import HistorySync
-from lidl.text import count_text, fmt_day_month, fmt_recent, fmt_until
+from lidl.text import chain_label, count_text, fmt_day_month, fmt_recent, fmt_until
 
 from .chart import fmt_pln
 
@@ -113,7 +113,8 @@ def coupon_facts(rows: list[dict[str, Any]]) -> dict[str, int]:
 
 def coupon_cards(accounts: list[Account], history: History, now: datetime) -> list[dict[str, Any]]:
     """Bieżące kupony każdego połączonego konta ze statusem słownym (daty w czasie lokalnym) i znacznikiem
-    „wspólny” / „tylko <konto>” (ten sam tytuł i rabat na wszystkich kontach)."""
+    „wspólny” / „tylko <konto>” (ten sam tytuł i rabat na wszystkich kontach Lidla). Na karcie Kauflanda
+    kupony na kupowane produkty stoją na górze (`bought`)."""
     cards: list[dict[str, Any]] = []
     for a in accounts:
         if not a.connected:
@@ -146,19 +147,24 @@ def coupon_cards(accounts: list[Account], history: History, now: datetime) -> li
                     "kind": kind,
                     "label": label,
                     "online": bool(c["online"]),
+                    "bought": a.chain == "kaufland" and bool(c["article_ids"]),
                 }
             )
-        cards.append({"slug": a.slug, "label": a.label, "rows": rows})
-    # wspólny = ten sam tytuł i rabat na wszystkich kontach; None przy jednym koncie (bez znaczników)
+        label = a.label
+        if a.chain == "kaufland":
+            rows.sort(key=lambda r: not r["bought"])
+            label = f"{a.label} ({chain_label(a.chain)})"
+        cards.append({"slug": a.slug, "label": label, "chain": a.chain, "rows": rows})
+    # wspólny = ten sam tytuł i rabat na wszystkich kontach Lidla; None przy jednym koncie (bez znaczników)
+    lidl = [c for c in cards if c["chain"] == "lidl"]
     common = (
-        set.intersection(*({(r["title"], r["discount"]) for r in c["rows"]} for c in cards))
-        if cards
-        else set()
+        set.intersection(*({(r["title"], r["discount"]) for r in c["rows"]} for c in lidl)) if lidl else set()
     )
     for card in cards:
         rows = card["rows"]
+        compared = card["chain"] == "lidl" and len(lidl) > 1
         for r in rows:
-            r["shared"] = (r["title"], r["discount"]) in common if len(cards) > 1 else None
+            r["shared"] = (r["title"], r["discount"]) in common if compared else None
         card.update(
             total=len(rows),
             active=sum(r["kind"] == "on" for r in rows),

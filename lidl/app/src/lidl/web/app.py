@@ -186,6 +186,7 @@ def create_app(settings: Settings) -> FastAPI:
         async with aiohttp.ClientSession(timeout=timeout) as session:
             service = LidlService(AccountStore(settings.accounts_dir), session)
             history = History(settings.data_dir / "history.db")
+            service.item_keys = history.kaufland_item_keys
             history.reparse(parse_detail)  # paragony zapisane starszym parserem, z lokalnej kopii
             try:
                 catalog.backfill_receipts(history)  # tylko gdy katalog bez obserwacji z paragonów
