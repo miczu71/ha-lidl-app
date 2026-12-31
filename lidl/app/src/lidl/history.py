@@ -2223,23 +2223,15 @@ class History:
         )
         return list(cur)
 
-    def coupons_active(self, today: date) -> list[tuple[str, str]]:
+    def coupons_active(self, today: date, *, kaufland: bool = False) -> list[tuple[str, str]]:
         """Kupony z bieżącej listy (nie zarchiwizowane), ważne co najmniej do `today`: (tytuł, koniec
-        ważności ISO); bez powtórzeń, po tytule (E31.2, wyszukiwarka)."""
+        ważności ISO); bez powtórzeń, po tytule (E31.2, wyszukiwarka). `kaufland` wybiera listę Kauflanda
+        zamiast Lidlowej (E34.4)."""
         rows = self._db.execute(
             "SELECT DISTINCT title, substr(valid_to, 1, 10) FROM coupons"
-            " WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? AND chain <> 'kaufland' ORDER BY title",
-            (today.isoformat(),),
-        )
-        return [(title, valid_to) for title, valid_to in rows]
-
-    def kaufland_coupons_active(self, today: date) -> list[tuple[str, str]]:
-        """Kupony Kauflanda z bieżącej listy (nie zarchiwizowane), ważne co najmniej do `today`: (tytuł,
-        koniec ważności ISO); bez powtórzeń, po tytule (E34.4, wyszukiwarka)."""
-        rows = self._db.execute(
-            "SELECT DISTINCT title, substr(valid_to, 1, 10) FROM coupons"
-            " WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ? AND chain = 'kaufland' ORDER BY title",
-            (today.isoformat(),),
+            " WHERE gone_at IS NULL AND substr(valid_to, 1, 10) >= ?"
+            " AND (chain = 'kaufland') = ? ORDER BY title",
+            (today.isoformat(), kaufland),
         )
         return [(title, valid_to) for title, valid_to in rows]
 

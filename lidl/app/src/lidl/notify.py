@@ -57,9 +57,13 @@ def _discount(text: str) -> str:
     return text.replace("-", "−", 1) if text.startswith("-") else text
 
 
+def _is_kaufland(p: Promotion) -> bool:
+    return chain_of_code(p.art_id) == "kaufland"
+
+
 def _promo_name(p: Promotion) -> str:
     """Promocja Kauflanda (kod `k:`) dostaje dopisek sieci, bo bywa obok Lidlowych."""
-    return f"{p.title} (Kaufland)" if chain_of_code(p.art_id) == "kaufland" else p.title
+    return f"{p.title} (Kaufland)" if _is_kaufland(p) else p.title
 
 
 def _offer(name: str, discount: str, end: date, today: date) -> str:
@@ -138,7 +142,7 @@ def compose(
         for label, r in results.items()
         if r.weighted_count
     }
-    only_kaufland = bool(promos) and all(chain_of_code(p.art_id) == "kaufland" for p in promos or [])
+    only_kaufland = bool(promos) and all(map(_is_kaufland, promos or []))
     head = "Zakupy" if only_kaufland and not shown and not cards else "Lidl"
     prefix = f"{head} (tryb próbny): " if dry_run else f"{head}: "
     if not shown:
@@ -233,9 +237,7 @@ def compose_watched(
     body = [f"{_offer(name, disc, end, today)} · {kind} {note}" for name, kind, disc, end, note in rows]
     body += [_shelf_line(name, offer, today) for name, offer in shelf]
     body += [f"{name} wróciło na półkę · Biedronka" for name in back]
-    mixed = any(label in other for label, _ in coupons) or any(
-        chain_of_code(p.art_id) == "kaufland" for p in promos
-    )
+    mixed = any(label in other for label, _ in coupons) or any(map(_is_kaufland, promos))
     return ("Zakupy: " if mixed else "Lidl: ") + title, "\n".join(body)
 
 

@@ -344,7 +344,7 @@ class DailyJob:
         back = [names.get(code) or ean for ean, code in back_codes.items()]
         if pending and not back and not self.dry_run:  # same nieobserwowane: nie czekają w nieskończoność
             shelf_prices.clear_back(self._history, pending)
-        kaufland = {slug for slug, _ in self._kaufland_accounts()}
+        kaufland = dict(self._kaufland_accounts())
         only_kaufland = (
             not shelf
             and not back
@@ -357,7 +357,7 @@ class DailyJob:
             today,
             [(name, offer) for _, name, offer in shelf],
             back=back,
-            other=[label for _, label in self._kaufland_accounts()],
+            other=list(kaufland.values()),
         )
         if not message:
             return
