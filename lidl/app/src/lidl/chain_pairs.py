@@ -1,7 +1,7 @@
-"""Pary „produkt Biedronki → produkt Lidla” (E28.4, docs/PLAN_E28_4.md).
+"""Pary „produkt Biedronki lub Kauflanda → produkt Lidla” (E28.4, E34.2).
 
-Po imporcie: (a) EAN — `b:<EAN>` z `n:<EAN>` w Lidlu zatwierdzamy sami (bez klucza LLM); (b) reszta
-idzie porcjami do modelu, który wybiera ≤3 odpowiedniki z katalogu Lidla. Wynik modelu to tylko
+Po imporcie: (a) EAN — `b:<EAN>` / `k:<EAN>` z `n:<EAN>` w Lidlu zatwierdzamy sami (bez klucza LLM);
+(b) reszta idzie porcjami do modelu, który wybiera ≤3 odpowiedniki z katalogu Lidla. Wynik modelu to tylko
 propozycja (`proposed`) — zatwierdza użytkownik. Do modelu idą wyłącznie nazwy produktów. Błąd lub
 limit: log, nic nie zapisujemy, wrócimy przy następnym przebiegu.
 """
@@ -19,12 +19,12 @@ from .settings import Settings
 
 log = logging.getLogger(__name__)
 
-CHUNK = 40  # produktów Biedronki w jednym zapytaniu
+CHUNK = 40  # produktów w jednym zapytaniu
 MAX_CANDIDATES = 3
 PROMPT = (
-    "Nazwy produktów z paragonów Biedronki (skrócone jak na paragonie). Do każdej nazwy wybierz z "
-    "katalogu produktów Lidla do {max} odpowiedników o porównywalnym opakowaniu (produkt do kupienia "
-    "zamiast niego), od najbliższego. Jeśli nic nie pasuje, zwróć pustą listę. Zwróć JSON "
+    "Nazwy produktów z paragonów Biedronki i Kauflanda (skrócone jak na paragonie). Do każdej nazwy "
+    "wybierz z katalogu produktów Lidla do {max} odpowiedników o porównywalnym opakowaniu (produkt do "
+    "kupienia zamiast niego), od najbliższego. Jeśli nic nie pasuje, zwróć pustą listę. Zwróć JSON "
     '{{"pairs": [{{"name", "ids"}}]}} dla wszystkich nazw, "ids" to identyfikatory z katalogu.\n\n'
 )
 SCHEMA: dict[str, Any] = {
@@ -47,7 +47,7 @@ SCHEMA: dict[str, Any] = {
 
 
 async def propose(history: History, session: aiohttp.ClientSession, settings: Settings) -> int:
-    """Zapisuje pary EAN i propozycje AI dla nowych produktów Biedronki; zwraca liczbę zapisanych."""
+    """Zapisuje pary EAN i propozycje AI dla nowych produktów spoza Lidla; zwraca liczbę zapisanych."""
     pending = history.chain_pending()
     if not pending:
         return 0
@@ -76,7 +76,7 @@ async def propose(history: History, session: aiohttp.ClientSession, settings: Se
             PROMPT.format(max=MAX_CANDIDATES)
             + "Katalog Lidla:\n"
             + listing
-            + "\n\nProdukty Biedronki:\n"
+            + "\n\nProdukty z Biedronki i Kauflanda:\n"
             + "\n".join(name for _b, name in chunk)
         )
         content = [{"type": "text", "text": text}]

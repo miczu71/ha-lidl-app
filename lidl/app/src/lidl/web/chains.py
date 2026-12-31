@@ -1,4 +1,5 @@
-"""Widok zakładki „Sieci” (E28.4.2): zatwierdzanie par „produkt Biedronki → produkt Lidla”."""
+"""Widok zakładki „Sieci” (E28.4.2, E34.2): pary „produkt Biedronki/Kauflanda → produkt Lidla”
+i porównanie cen, jeden wiersz na produkt Lidla."""
 
 from __future__ import annotations
 
@@ -9,21 +10,39 @@ from typing import Any
 
 from lidl.history import CATEGORIES, CatalogItem, ChainPair, History, PlPrice, ShelfPrice
 from lidl.packsize import pack_size
-from lidl.text import CHAIN_LABELS, fmt_day_month, fmt_pln, matches
+from lidl.text import CHAIN_LABELS, CHAIN_WHERE, fmt_day_month, fmt_pln, matches
 
 CATALOG_LIMIT = 100000
 UNPAIRED_LIMIT = 50  # produkty bez propozycji AI (ręczne parowanie) pokazywane naraz
 SOURCE_LABELS = {"ean": "EAN", "ai": "AI", "manual": "ręcznie"}
 RECENT_DAYS = 90  # okno mediany ceny
 WIDE_DAYS = 365  # okno zapasowe mediany, oszczędności i pokrycia (12 miesięcy)
+OTHER_CHAINS = ("biedronka", "kaufland")  # sieci porównywane z Lidlem
+CHAIN_OF = {"biedronka": "Biedronki", "kaufland": "Kauflanda"}  # dopełniacz: „produkty Biedronki”
 
 
 def lidl_catalog(history: History) -> dict[str, CatalogItem]:
     return {c.art_id: c for c in history.chain_catalog("lidl", limit=CATALOG_LIMIT)}
 
 
-def _biedronka(history: History) -> dict[str, CatalogItem]:
-    return {c.art_id: c for c in history.chain_catalog("biedronka", limit=CATALOG_LIMIT)}
+def _others(history: History) -> dict[str, CatalogItem]:
+    """Katalog produktów spoza Lidla (Biedronka i Kaufland)."""
+    return {c.art_id: c for chain in OTHER_CHAINS for c in history.chain_catalog(chain, limit=CATALOG_LIMIT)}
+
+
+def chain_of(art_id: str) -> str:
+    """Sieć produktu spoza Lidla po przedrostku kodu."""
+    return "kaufland" if art_id.startswith("k:") else "biedronka"
+
+
+def _tag(art_id: str) -> dict[str, str]:
+    chain = chain_of(art_id)
+    return {"chain": chain, "chain_label": CHAIN_LABELS[chain]}
+
+
+def chains_of(chains: set[str]) -> str:
+    """„Biedronki i Kauflanda” dla sieci spoza Lidla obecnych w bazie."""
+    return " i ".join(CHAIN_OF[c] for c in OTHER_CHAINS if c in chains)
 
 
 def _price(item: CatalogItem) -> str:
@@ -31,8 +50,8 @@ def _price(item: CatalogItem) -> str:
 
 
 def proposal_cards(history: History, pairs: list[ChainPair] | None = None) -> list[dict[str, Any]]:
-    """Produkty Biedronki do decyzji; kandydaci spoza katalogu Lidla są pomijani."""
-    lidl, bdr = lidl_catalog(history), _biedronka(history)
+    """Produkty Biedronki i Kauflanda do decyzji; kandydaci spoza katalogu Lidla są pomijani."""
+    lidl, others = lidl_catalog(history), _others(history)
     entries = [
         (p.b_art_id, p.b_name, p.candidates)
         for p in (history.chain_pair_list() if pairs is None else pairs)
@@ -44,7 +63,8 @@ def proposal_cards(history: History, pairs: list[ChainPair] | None = None) -> li
         {
             "b_art_id": b_id,
             "name": name,
-            "price": _price(bdr[b_id]) if b_id in bdr else "",
+            **_tag(b_id),
+            "price": _price(others[b_id]) if b_id in others else "",
             "candidates": [
                 {"art_id": a, "name": lidl[a].name, "price": _price(lidl[a])} for a in cands if a in lidl
             ],
@@ -59,6 +79,7 @@ def decided_rows(history: History, status: str, pairs: list[ChainPair] | None = 
         {
             "b_art_id": p.b_art_id,
             "name": p.b_name,
+            **_tag(p.b_art_id),
             "lidl_name": p.lidl_name or p.lidl_art_id or "",
             "source": SOURCE_LABELS.get(p.source or "", ""),
             "is_ean": p.source == "ean",
@@ -82,8 +103,8 @@ def has_lidl_item(history: History, art_id: str) -> bool:
 
 
 def is_known_product(history: History, b_art_id: str) -> bool:
-    """Tylko produkty z paragonów Biedronki (bez śmieciowych wierszy w `chain_pairs`)."""
-    return b_art_id in _biedronka(history)
+    """Tylko produkty z paragonów Biedronki i Kauflanda (bez śmieciowych wierszy w `chain_pairs`)."""
+    return b_art_id in _others(history)
 
 
 @dataclass(frozen=True)
@@ -95,14 +116,18 @@ class ChainStat:
 
 @dataclass(frozen=True)
 class CompareRow:
-    b_art_id: str
-    b_name: str
+    """Jeden produkt Lidla; `products` = porównane produkty innych sieci (kod, nazwa) wg kodu."""
+
+    lidl_art_id: str
     lidl_name: str
+    products: list[tuple[str, str]]
     unit: str  # „kg” | „l” | „szt”
     lidl: ChainStat
-    biedronka: ChainStat
-    diff_pct: float  # droższa / tańsza − 1, w procentach
-    cheaper: str  # „lidl” | „biedronka” | „” (remis)
+    biedronka: ChainStat | None
+    kaufland: ChainStat | None
+    diff_pct: float  # najdroższa / najtańsza − 1, w procentach
+    cheaper: str  # sieć z najniższą medianą | „” (remis)
+    cheaper_label: str  # nazwa sieci, „Tak samo” albo remisujące („Lidl i Biedronka”)
     wide: bool
     category: str
 
@@ -118,7 +143,7 @@ class NoPrice:
 class ChainComparison:
     rows: list[CompareRow]
     no_price: list[NoPrice]
-    savings: dict[str, float]  # sieć zakupu → ile taniej wyszłoby po medianie drugiej sieci (12 mies.)
+    savings: dict[str, float]  # sieć zakupu → ile taniej po najniższej medianie pozostałych (12 mies.)
     savings_total: float
     covered_products: int
     total_products: int
@@ -179,9 +204,10 @@ def compare(
     today: date,
     category: str | None = None,
 ) -> ChainComparison:
-    """Porównanie cen Lidl vs Biedronka dla zatwierdzonych par (czysta funkcja, bez I/O).
+    """Porównanie cen Lidla z Biedronką i Kauflandem dla zatwierdzonych par (czysta funkcja, bez I/O).
 
-    `categories`: kod Biedronki → kategoria pary. Pokrycie liczone bez filtra kategorii.
+    `categories`: kod produktu spoza Lidla → kategoria pary; wiersz bierze kategorię pierwszego
+    (wg kodu) produktu. Pokrycie liczone bez filtra kategorii.
     """
     start = today - timedelta(days=WIDE_DAYS)
     by_art: dict[str, list[PlPrice]] = {}
@@ -189,59 +215,89 @@ def compare(
         if start <= r.day <= today:
             by_art.setdefault(r.art_id, []).append(r)
     approved = [p for p in pairs if p.status == "approved" and p.lidl_art_id]
+    groups: dict[str, list[ChainPair]] = {}
+    for p in sorted(approved, key=lambda p: p.b_art_id):
+        groups.setdefault(p.lidl_art_id or "", []).append(p)
     out: list[CompareRow] = []
     no_price: list[NoPrice] = []
-    savings = {"lidl": 0.0, "biedronka": 0.0}
-    for p in approved:
-        cat = categories.get(p.b_art_id, "food")
+    savings: dict[str, float] = {}
+    for lidl_id, group in groups.items():
+        cat = categories.get(group[0].b_art_id, "food")
         if category is not None and cat != category:
             continue
-        lidl_name = p.lidl_name or p.lidl_art_id or ""
-        lrows, brows = by_art.get(p.lidl_art_id or "", []), by_art.get(p.b_art_id, [])
-        if not lrows or not brows:
-            no_price.append(NoPrice(p.b_art_id, p.b_name, lidl_name))
+        lidl_name = group[0].lidl_name or lidl_id
+        lrows = by_art.get(lidl_id, [])
+        products: list[tuple[str, str]] = []
+        series: dict[str, list[tuple[date, _Unit]]] = {}
+        unit = ""
+        for p in group:
+            brows = by_art.get(p.b_art_id, [])
+            mode = _mode(lrows[-1], brows[-1]) if lrows and brows else None
+            units = [(r.day, u) for r in brows if mode and (u := _unit(r, mode))]
+            if mode is None or not units:
+                no_price.append(NoPrice(p.b_art_id, p.b_name, lidl_name))
+                continue
+            # tryb wynika z ostatniego zakupu w Lidlu, więc jest wspólny dla porównywalnych produktów
+            unit = mode[1]
+            series.setdefault("lidl", [(r.day, u) for r in lrows if (u := _unit(r, mode))])
+            series.setdefault(chain_of(p.b_art_id), []).extend(units)
+            products.append((p.b_art_id, p.b_name))
+        stats: dict[str, ChainStat] = {}
+        for chain in CHAIN_LABELS:
+            series.get(chain, []).sort(key=lambda s: s[0])
+            if stat := _stat(series.get(chain, []), today):
+                stats[chain] = stat
+        if "lidl" not in stats or len(stats) < 2:
             continue
-        mode = _mode(lrows[-1], brows[-1])
-        if mode is None:
-            no_price.append(NoPrice(p.b_art_id, p.b_name, lidl_name))
-            continue
-        series = {
-            "lidl": [(r.day, u) for r in lrows if (u := _unit(r, mode))],
-            "biedronka": [(r.day, u) for r in brows if (u := _unit(r, mode))],
-        }
-        stats = {c: _stat(s, today) for c, s in series.items()}
-        sl, sb = stats["lidl"], stats["biedronka"]
-        if sl is None or sb is None:
-            no_price.append(NoPrice(p.b_art_id, p.b_name, lidl_name))
-            continue
-        lo, hi = sorted((sl.median, sb.median))
-        cheaper = "" if sl.median == sb.median else ("lidl" if sl.median < sb.median else "biedronka")
-        diff = (hi / lo - 1) * 100 if lo > 0 else 0.0
+        lo = min(s.median for s in stats.values())
+        hi = max(s.median for s in stats.values())
+        winners = [c for c, s in stats.items() if s.median == lo]
+        cheaper = winners[0] if len(winners) == 1 else ""
+        label = " i ".join(CHAIN_LABELS[c] for c in winners) if len(winners) < len(stats) else "Tak samo"
         out.append(
             CompareRow(
-                p.b_art_id, p.b_name, lidl_name, mode[1], sl, sb, diff, cheaper, sl.wide or sb.wide, cat
+                lidl_id,
+                lidl_name,
+                products,
+                unit,
+                stats["lidl"],
+                stats.get("biedronka"),
+                stats.get("kaufland"),
+                (hi / lo - 1) * 100 if lo > 0 else 0.0,
+                cheaper,
+                label,
+                any(s.wide for s in stats.values()),
+                cat,
             )
         )
-        for chain, other in (("lidl", sb), ("biedronka", sl)):
+        for chain in stats:
+            best_other = min(s.median for c, s in stats.items() if c != chain)
+            savings.setdefault(chain, 0.0)
             for _d, u in series[chain]:
-                if other.median < u.paid:
-                    savings[chain] += u.qty * (u.paid - other.median)
-    out.sort(key=lambda r: (r.b_name.lower(), r.b_art_id))
+                if best_other < u.paid:
+                    savings[chain] += u.qty * (u.paid - best_other)
+    out.sort(key=lambda r: (r.lidl_name.lower(), r.lidl_art_id))
+    no_price.sort(key=lambda n: (n.b_name.lower(), n.b_art_id))
     # pokrycie: wszystkie zakupy z 12 miesięcy, niezależnie od filtra kategorii
-    paired_b = {p.b_art_id for p in approved}
-    paired = paired_b | {p.lidl_art_id for p in approved if p.lidl_art_id}
-    b_products = {r.art_id for r in rows if r.chain == "biedronka" and start <= r.day <= today}
+    paired_other = {p.b_art_id for p in approved}
+    paired = paired_other | {p.lidl_art_id for p in approved if p.lidl_art_id}
+    other_products = {r.art_id for r in rows if r.chain in OTHER_CHAINS and start <= r.day <= today}
     in_window = [r for r in rows if start <= r.day <= today]
     return ChainComparison(
         out,
         no_price,
         savings,
         sum(savings.values()),
-        len(b_products & paired_b),
-        len(b_products),
+        len(other_products & paired_other),
+        len(other_products),
         sum(r.paid for r in in_window if r.art_id in paired),
         sum(r.paid for r in in_window),
     )
+
+
+def _join(parts: list[str]) -> str:
+    """„a”, „a i b”, „a, b i c”."""
+    return " i ".join(x for x in (", ".join(parts[:-1]), parts[-1]) if x)
 
 
 def category_filter(value: str | None) -> str | None:
@@ -285,7 +341,7 @@ def comparison_view(
         for p in (history.chain_pair_list() if all_pairs is None else all_pairs)
         if p.status == "approved" and p.lidl_art_id
     ]
-    # pokrycie wymaga wszystkich zakupów 12 miesięcy obu sieci, nie tylko par
+    # pokrycie wymaga wszystkich zakupów 12 miesięcy wszystkich sieci, nie tylko par
     ids = {c.art_id for chain in CHAIN_LABELS for c in history.chain_catalog(chain, limit=CATALOG_LIMIT)}
     ids |= {p.b_art_id for p in pairs} | {p.lidl_art_id for p in pairs if p.lidl_art_id}
     rows = history.chain_price_rows(ids)
@@ -298,32 +354,50 @@ def comparison_view(
     c = compare(pairs, rows, categories, today, category)
     shelf = _shelf_by_ean(history)
     pct_spend = c.covered_spend / c.total_spend * 100 if c.total_spend else 0.0
-    return {
-        "rows": [
+    # kolumny tylko dla sieci obecnych w wierszach; bez wierszy podsumowanie pokazuje sieci z bazy
+    columns = [x for x in OTHER_CHAINS if any(getattr(r, x) for r in c.rows)]
+    present = columns or [x for x in OTHER_CHAINS if x in history.has_chains()]
+    out_rows: list[dict[str, Any]] = []
+    for r in c.rows:
+        cells = []
+        for chain in columns:
+            stat: ChainStat | None = getattr(r, chain)
+            cells.append({"last": fmt_pln(stat.last, 2), "median": fmt_pln(stat.median, 2)} if stat else None)
+        # cena z półki tylko dla produktów Biedronki: pierwszy wg kodu, który ma odczyt
+        cells_shelf = (
+            _shelf_cell(shelf.get(code.partition(":")[2] or code))
+            for code, _name in r.products
+            if chain_of(code) == "biedronka"
+        )
+        out_rows.append(
             {
-                "name": r.b_name,
                 "lidl_name": r.lidl_name,
+                "products": [{"name": name, **_tag(code)} for code, name in r.products],
                 "unit": r.unit,
                 "lidl_last": fmt_pln(r.lidl.last, 2),
                 "lidl_median": fmt_pln(r.lidl.median, 2),
-                "b_last": fmt_pln(r.biedronka.last, 2),
-                "b_median": fmt_pln(r.biedronka.median, 2),
+                "cells": cells,
                 "diff": _pct(r.diff_pct),
                 "cheaper": r.cheaper,
-                "cheaper_label": CHAIN_LABELS.get(r.cheaper, "Tak samo"),
+                "cheaper_label": r.cheaper_label,
                 "wide": r.wide,
-                "shelf": _shelf_cell(shelf.get(r.b_art_id.partition(":")[2] or r.b_art_id)),
+                "shelf": next(filter(None, cells_shelf), None),
             }
-            for r in c.rows
+        )
+    return {
+        "rows": out_rows,
+        "columns": [{"chain": x, "label": CHAIN_LABELS[x]} for x in columns],
+        "caption": _join([CHAIN_WHERE[x] for x in ("lidl", *present)]),
+        "savings_by_chain": [
+            {"where": CHAIN_WHERE[x], "amount": fmt_pln(c.savings.get(x, 0.0), 2)} for x in ("lidl", *present)
         ],
+        "many_others": len(present) > 1,
         "no_price": [{"name": n.b_name, "lidl_name": n.lidl_name} for n in c.no_price],
         "savings_total": fmt_pln(c.savings_total, 2),
-        "savings_lidl": fmt_pln(c.savings["lidl"], 2),
-        "savings_biedronka": fmt_pln(c.savings["biedronka"], 2),
         "covered_products": c.covered_products,
         "total_products": c.total_products,
         "spend_pct": f"{pct_spend:.0f}".replace(".", ",") + "%",
         "category": category or "",
         "has_pairs": bool(pairs),
-        "has_shelf": bool(shelf),
+        "has_shelf": bool(shelf) and "biedronka" in columns,
     }

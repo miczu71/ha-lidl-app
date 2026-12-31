@@ -197,8 +197,8 @@ def test_panel_filter_receipt_departments_and_points(client: TestClient) -> None
     assert "chain-kaufland" in page and "+12 pkt XTRA" in page
     assert page.index("Nabiał") < page.index("Mleko testowe") < page.index("Warzywa") < page.index("Pomidor")
     assert page.count('class="rl__dept"') == 2
-    # Lidl i Kaufland to nie para do porównania (K2)
-    assert client.get("/sieci").status_code == 404 and 'href="/sieci"' not in client.get("/rytm").text
+    # Lidl i Kaufland porównują się w zakładce „Sieci” (E34.2)
+    assert client.get("/sieci").status_code == 200 and 'href="/sieci"' in client.get("/rytm").text
     assert "Kaufland" in client.get("/rytm").text
 
 

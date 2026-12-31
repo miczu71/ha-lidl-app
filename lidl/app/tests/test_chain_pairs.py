@@ -196,3 +196,47 @@ def test_restore_is_false_for_manually_rejected_or_open_pairs(tmp_path: Path) ->
     assert h.chain_pair_decide("b:111", "reject") is True
     assert h.chain_pair_decide("b:111", "restore") is False  # odrzucona ręcznie, nie przez EAN
     assert _pairs(h)["b:111"].status == "rejected"
+
+
+def _add_kaufland(h: History) -> None:
+    h.upsert_tickets(
+        "a", [{"id": "k-1", "date": "2026-10-03T10:00:00+00:00", "totalAmount": 7.0}], chain="kaufland"
+    )
+    h.save_detail(
+        "k-1",
+        "K",
+        ParsedReceipt(
+            items=[
+                ReceiptItem(f"k:{EAN}", "Jogurt testowy", 1, 2.0, 2.0),
+                ReceiptItem("k:444", "Bułka testowa", 1, 5.0, 5.0),
+            ]
+        ),
+    )
+
+
+def test_pending_and_ean_matches_cover_kaufland(tmp_path: Path) -> None:
+    h = _history(tmp_path)
+    _add_kaufland(h)
+    assert {b for b, _n in h.chain_pending()} == {"b:111", "b:222", f"b:{EAN}", "k:444", f"k:{EAN}"}
+    assert h.ean_matches([f"k:{EAN}", "k:444"]) == {f"k:{EAN}": f"n:{EAN}"}
+
+
+async def test_llm_gets_names_of_both_chains(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = _history(tmp_path)
+    _add_kaufland(h)
+    mleko = next(c.art_id for c in h.chain_catalog("lidl") if c.name == "Mleko 1l")
+    texts: list[str] = []
+
+    async def fake(history: Any, use: str, session: Any, url: str, key: str, model: str, content: Any,
+                   name: str, schema: Any) -> dict[str, Any]:  # fmt: skip
+        texts.append(content[0]["text"])
+        return {"pairs": [{"name": "Bułka testowa", "ids": [mleko]}]}
+
+    monkeypatch.setattr(chain_pairs, "ask_logged", fake)
+    async with aiohttp.ClientSession() as session:
+        await chain_pairs.propose(h, session, _settings(tmp_path))
+    assert "Biedronki i Kauflanda" in texts[0] and "Bułka testowa" in texts[0]
+    assert "k:444" not in texts[0]  # do modelu idą nazwy, nie kody produktów spoza Lidla
+    got = _pairs(h)
+    assert got["k:444"].candidates == [mleko]
+    assert (got[f"k:{EAN}"].status, got[f"k:{EAN}"].source) == ("approved", "ean")

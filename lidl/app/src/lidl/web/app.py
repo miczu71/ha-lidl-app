@@ -1361,6 +1361,7 @@ def create_app(settings: Settings) -> FastAPI:
         )
         return {
             "msg": _msg(m),
+            "chains_of": chains.chains_of(history.has_chains()),
             "kat": kat or "",  # htmx-owe formularze par niosą filtr dalej (E28.6)
             "proposals": proposals,
             "approved": approved,
@@ -1372,7 +1373,7 @@ def create_app(settings: Settings) -> FastAPI:
         }
 
     def chains_history(request: Request) -> History | None:
-        """Zakładka „Sieci” porównuje Lidla z Biedronką, więc istnieje tylko przy paragonach obu."""
+        """Zakładka „Sieci” porównuje inne sieci z Lidlem: potrzebny Lidl i druga sieć."""
         history: History = request.app.state.history
         return history if can_compare(history.has_chains()) else None
 
@@ -1478,9 +1479,9 @@ def create_app(settings: Settings) -> FastAPI:
         if action not in ("approve", "reject", "undo", "restore"):
             return Response("Nieznana akcja pary.", status_code=400)
         if action in ("approve", "reject") and not chains.is_known_product(history, b_art_id):
-            ok = False  # tylko produkty z paragonów Biedronki, bez śmieciowych wierszy
+            ok = False  # tylko produkty z paragonów Biedronki i Kauflanda, bez śmieciowych wierszy
         elif action == "approve":
-            if chains.has_lidl_item(history, lidl_art_id):  # tylko produkt Lidla, nie kod Biedronki
+            if chains.has_lidl_item(history, lidl_art_id):  # tylko produkt Lidla, nie kod innej sieci
                 history.chain_pair_propose(b_art_id, [])  # ręczna para bez propozycji AI
                 ok = history.chain_pair_decide(b_art_id, "approve", lidl_art_id)
             else:

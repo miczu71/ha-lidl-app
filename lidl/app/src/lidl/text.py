@@ -22,8 +22,8 @@ CHAIN_WHERE = {"lidl": "w Lidlu", "biedronka": "w Biedronce", "kaufland": "w Kau
 
 
 def can_compare(chains: set[str]) -> bool:
-    """Strona „Sieci” porównuje ceny Lidla i Biedronki: potrzebne obie."""
-    return {"lidl", "biedronka"} <= chains
+    """Strona „Sieci” porównuje inne sieci z Lidlem: potrzebny Lidl i Biedronka albo Kaufland."""
+    return "lidl" in chains and bool(chains & {"biedronka", "kaufland"})
 
 
 def chain_label(chain: str) -> str:

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.0
+
+- Zakładka „Sieci” porównuje ceny trzech sieci: Lidla, Biedronki i Kauflanda. Wystarczą paragony Lidla i jednej z pozostałych.
+- Porównanie ma jeden wiersz na produkt Lidla: sparowane z nim produkty Biedronki i Kauflanda stoją obok siebie, a dwa produkty tej samej sieci liczą się razem. Biedronka i Kaufland porównują się więc przez odpowiednik w Lidlu.
+- Produkty Kauflanda można parować (ten sam EAN, propozycje AI, ręcznie). Zapisane pary zostają bez zmian.
+
 ## 1.14.1
 
 - Kaufland: alkohole (linie z gwiazdką na wydruku) trafiają do swojego działu. Zapisane paragony Kauflanda są raz pobierane ponownie; przed tym powstaje kopia bazy `.pre-kaufland-dept`.

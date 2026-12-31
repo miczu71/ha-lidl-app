@@ -52,6 +52,19 @@ paragon jest w panelu i w Budżecie najpóźniej godzinę po zakupie.
   łączymy je po nazwie, gdy jednoznacznie pasuje; zmiana kodu przez Lidl tworzy nowy produkt.
 - Gdy z jakiegoś paragonu nie da się odczytać pozycji, panel pokazuje ich liczbę.
 
+## Porównanie sieci (zakładka Sieci)
+
+Zakładka pojawia się, gdy są paragony Lidla i przynajmniej jednej z sieci: Biedronka albo Kaufland. Każdy produkt
+z Biedronki lub Kauflanda parujesz z odpowiednikiem w Lidlu: pary z tym samym EAN powstają same, model językowy
+(opcja) podpowiada kandydatów na podstawie samych nazw, resztę wybierasz z wyszukiwarki.
+
+Porównanie ma jeden wiersz na produkt Lidla, więc Biedronka i Kaufland porównują się tylko przez ten odpowiednik.
+Kilka produktów jednej sieci pod tym samym produktem Lidla liczy się razem. Cena sieci to mediana z 90 dni
+(a bez zakupów w tym czasie z 12 miesięcy), za kilogram, litr albo sztukę. „Tyle taniej wyszłoby” liczy każdy
+zakup z 12 miesięcy raz, względem najniższej mediany pozostałych sieci w wierszu. Produkty, których nie da się
+porównać (ważony i na sztuki, różne albo jednostronne gramatury, brak zakupów), są w części „Bez ceny”.
+Kolumna „Dziś na półce” dotyczy tylko Biedronki.
+
 ## Kupony (zakładka Kupony)
 
 Codziennie o godzinie dziennego przebiegu (domyślnie 7:00) add-on pobiera kupony Lidl Plus każdego konta

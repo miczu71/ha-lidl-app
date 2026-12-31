@@ -145,7 +145,8 @@ CREATE TABLE IF NOT EXISTS country_pairs (
     decided_at TEXT,
     PRIMARY KEY (country, foreign_name)
 );
--- E28.4: para „produkt Biedronki → produkt Lidla”; źródło: ean (auto), ai (propozycja), manual (user)
+-- E28.4: para „produkt Biedronki/Kauflanda → produkt Lidla”;
+-- źródło: ean (auto), ai (propozycja), manual (user)
 CREATE TABLE IF NOT EXISTS chain_pairs (
     b_art_id TEXT PRIMARY KEY,
     status TEXT NOT NULL CHECK(status IN ('proposed', 'approved', 'rejected')),
@@ -318,7 +319,9 @@ class CatalogItem:
 
 @dataclass(frozen=True)
 class ChainPair:
-    """Para „produkt Biedronki → produkt Lidla” (E28.4); nazwy z ostatnich zakupów."""
+    """Para „produkt spoza Lidla → produkt Lidla” (E28.4, E34.2); nazwy z ostatnich zakupów.
+
+    `b_art_id` to kod produktu Biedronki (`b:`) albo Kauflanda (`k:`)."""
 
     b_art_id: str
     b_name: str
@@ -2440,18 +2443,19 @@ class History:
         return self._cached(("chain_catalog", chain, limit), lambda: self._catalog(limit, chain))
 
     def chain_pending(self) -> list[tuple[str, str]]:
-        """Produkty Biedronki z 365 dni bez wiersza `chain_pairs`: (kod, ostatnia nazwa)."""
+        """Produkty Biedronki i Kauflanda z 365 dni bez wiersza `chain_pairs`: (kod, ostatnia nazwa),
+        od największego wydatku (łącznie dla obu sieci)."""
         done = {a for (a,) in self._db.execute("SELECT b_art_id FROM chain_pairs")}
-        return [
-            (c.art_id, c.name) for c in self.chain_catalog("biedronka", limit=10**6) if c.art_id not in done
-        ]
+        items = [c for chain in ("biedronka", "kaufland") for c in self.chain_catalog(chain, limit=10**6)]
+        items.sort(key=lambda c: (-c.spend, c.art_id))
+        return [(c.art_id, c.name) for c in items if c.art_id not in done]
 
     def ean_matches(self, b_ids: Iterable[str]) -> dict[str, str]:
-        """`b:<EAN>` → kod Lidla (po moście), gdy Lidl ma `n:<EAN>`; EAN to 8–14 cyfr."""
+        """`b:<EAN>` / `k:<EAN>` → kod Lidla (po moście), gdy Lidl ma `n:<EAN>`; EAN to 8–14 cyfr."""
         resolve = self._resolver()
         out: dict[str, str] = {}
         for b_id in b_ids:
-            ean = b_id[2:] if b_id.startswith("b:") else ""
+            ean = b_id[2:] if b_id.startswith(("b:", "k:")) else ""
             if not (ean.isdigit() and 8 <= len(ean) <= 14):
                 continue
             row = self._db.execute(
@@ -2833,10 +2837,10 @@ class History:
         ]
 
     def chain_price_rows(self, art_ids: set[str]) -> list[PlPrice]:
-        """Zakupy produktów z obu sieci (cena półkowa, zapłacone, sieć) do porównania sieci (E28.4.3)."""
+        """Zakupy produktów ze wszystkich sieci (cena półkowa, zapłacone, sieć) do porównania (E28.4.3)."""
         return [
             PlPrice(art_id, name, day, price, qty, weight, paid, chain)
-            for chain in ("lidl", "biedronka")
+            for chain in CHAIN_LABELS
             for art_id, name, day, price, paid, qty, weight in self._price_rows(chain)
             if art_id in art_ids
         ]

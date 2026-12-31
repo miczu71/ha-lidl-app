@@ -192,7 +192,7 @@ def _row(
     name: str = "Chleb",
     w: bool = False,
 ) -> PlPrice:
-    chain = "biedronka" if art.startswith("b:") else "lidl"
+    chain = {"b:": "biedronka", "k:": "kaufland"}.get(art[:2], "lidl")
     return PlPrice(
         art, name, date.fromisoformat(day), price, qty, w, price * qty if paid is None else paid, chain
     )
@@ -305,11 +305,11 @@ def test_compare_ignores_unapproved_and_filters_category() -> None:
     pairs = [_pair(), _pair("b:2", "l:2"), _pair("b:3", "l:9", status="proposed")]
     cats = {"b:1": "food", "b:2": "kids", "b:3": "food"}
     all_ = compare(pairs, rows, cats, TODAY)
-    assert [r.b_art_id for r in all_.rows] == ["b:1", "b:2"]
+    assert [r.lidl_art_id for r in all_.rows] == ["l:1", "l:2"]
     assert (all_.covered_products, all_.total_products) == (2, 3)
     assert (all_.covered_spend, all_.total_spend) == (pytest.approx(40.0), pytest.approx(110.0))
     kids = compare(pairs, rows, cats, TODAY, category="kids")
-    assert [r.b_art_id for r in kids.rows] == ["b:2"]
+    assert [r.lidl_art_id for r in kids.rows] == ["l:2"]
     assert (kids.covered_products, kids.total_products) == (2, 3)  # pokrycie liczone bez filtra
 
 
@@ -440,3 +440,155 @@ def test_page_comparison_shelf_stock_yes_without_price_says_jest(client: TestCli
     h.shelf_replace("0001", [_shelf_stock("111", None, "yes")])  # stan znany, cena nie
     text = client.get("/sieci").text
     assert 'jest <span class="meta">odczyt 21 lis' in text and "2,79" not in text
+
+
+# --- E34.2: trzy sieci, jeden wiersz na produkt Lidla ---
+
+
+def test_compare_three_chains_one_row_each_purchase_once() -> None:
+    # Lidl 10, Biedronka 12, Kaufland 8: tańszy Kaufland, 12/8-1 = 50%.
+    # Oszczędność: Lidl 10-8 = 2, Biedronka 12-min(10, 8) = 4, Kaufland 8 < min(10, 12) -> 0.
+    rows = [_row("l:1", "2026-11-01", 10.0), _row("b:1", "2026-11-02", 12.0), _row("k:1", "2026-11-03", 8.0)]
+    c = compare([_pair(), _pair("k:1")], rows, {}, TODAY)
+    (r,) = c.rows
+    assert r.lidl_art_id == "l:1" and [code for code, _n in r.products] == ["b:1", "k:1"]
+    assert r.biedronka and r.kaufland
+    assert (r.lidl.median, r.biedronka.median, r.kaufland.median) == (10.0, 12.0, 8.0)
+    assert (r.cheaper, r.cheaper_label, r.diff_pct) == ("kaufland", "Kaufland", pytest.approx(50.0))
+    assert c.savings == {"lidl": pytest.approx(2.0), "biedronka": pytest.approx(4.0), "kaufland": 0.0}
+    assert c.savings_total == pytest.approx(6.0)
+    assert (c.covered_products, c.total_products) == (2, 2)
+    assert c.covered_spend == pytest.approx(30.0)
+
+
+def test_compare_only_kaufland_and_lidl() -> None:
+    rows = [_row("l:1", "2026-11-01", 10.0), _row("k:1", "2026-11-03", 8.0)]
+    c = compare([_pair("k:1")], rows, {}, TODAY)
+    (r,) = c.rows
+    assert r.biedronka is None and r.kaufland and r.cheaper == "kaufland"
+    assert c.savings == {"lidl": pytest.approx(2.0), "kaufland": 0.0}
+    assert (c.covered_products, c.total_products) == (1, 1)
+
+
+def test_compare_two_products_of_one_chain_share_a_series() -> None:
+    # Biedronka: 8 (b:1) i 14 (b:2) -> mediana 11, ostatnia 14. Lidl 10 liczony raz (11 > 10 -> 0).
+    # Zakupy B względem Lidla 10: 8 -> 0, 14 -> 4.
+    rows = [_row("l:1", "2026-11-01", 10.0), _row("b:2", "2026-11-05", 14.0), _row("b:1", "2026-11-02", 8.0)]
+    c = compare([_pair("b:2"), _pair()], rows, {}, TODAY)
+    (r,) = c.rows
+    assert r.biedronka and (r.biedronka.median, r.biedronka.last) == (11.0, 14.0)
+    assert [code for code, _n in r.products] == ["b:1", "b:2"]
+    assert (r.cheaper, r.diff_pct) == ("lidl", pytest.approx(10.0))
+    assert c.savings_total == pytest.approx(4.0)
+
+
+def test_compare_incomparable_kaufland_next_to_comparable_biedronka() -> None:
+    rows = [
+        _row("l:1", "2026-11-01", 10.0),
+        _row("b:1", "2026-11-02", 12.0),
+        _row("k:1", "2026-11-03", 8.0, paid=4.0, qty=0.5, w=True),
+    ]
+    c = compare([_pair(), _pair("k:1")], rows, {}, TODAY)
+    (r,) = c.rows
+    assert r.kaufland is None and [code for code, _n in r.products] == ["b:1"]
+    assert [n.b_art_id for n in c.no_price] == ["k:1"]
+    assert c.savings == {"lidl": 0.0, "biedronka": pytest.approx(2.0)}
+    assert (c.covered_products, c.total_products) == (2, 2)
+
+
+@pytest.mark.parametrize(
+    ("k_price", "label", "diff", "savings"),
+    [(12.0, "Lidl i Biedronka", 20.0, 2.0), (10.0, "Tak samo", 0.0, 0.0)],
+)
+def test_compare_tie(k_price: float, label: str, diff: float, savings: float) -> None:
+    rows = [
+        _row("l:1", "2026-11-01", 10.0),
+        _row("b:1", "2026-11-02", 10.0),
+        _row("k:1", "2026-11-03", k_price),
+    ]
+    c = compare([_pair(), _pair("k:1")], rows, {}, TODAY)
+    (r,) = c.rows
+    assert (r.cheaper, r.cheaper_label, r.diff_pct) == ("", label, pytest.approx(diff))
+    assert c.savings_total == pytest.approx(savings)
+
+
+def test_compare_category_from_first_paired_code() -> None:
+    rows = [_row("l:1", "2026-11-01", 10.0), _row("b:1", "2026-11-02", 12.0), _row("k:1", "2026-11-03", 8.0)]
+    pairs = [_pair("k:1"), _pair()]
+    cats = {"b:1": "kids", "k:1": "food"}
+    assert compare(pairs, rows, cats, TODAY, category="kids").rows[0].category == "kids"
+    assert compare(pairs, rows, cats, TODAY, category="food").rows == []
+
+
+def _kaufland(client: TestClient) -> None:
+    h = _hist(client)
+    h.upsert_tickets(
+        "a", [{"id": "k-1", "date": "2026-10-03T10:00:00+00:00", "totalAmount": 7.0}], chain="kaufland"
+    )
+    h.save_detail(
+        "k-1",
+        "K",
+        ParsedReceipt(
+            items=[
+                ReceiptItem("k:333", "Mleko testowe 1l", 1, 5.0, 5.0),
+                ReceiptItem("k:444", "Bułka testowa", 1, 2.0, 2.0),
+            ]
+        ),
+    )
+
+
+def _main(text: str) -> str:
+    """Treść strony bez stopki (stopka wymienia wszystkie sieci)."""
+    return text.split("<main", 1)[1].split("</main>", 1)[0]
+
+
+def test_page_lidl_and_kaufland_only(client: TestClient) -> None:
+    _lidl(client)
+    _kaufland(client)
+    mleko = next(c.art_id for c in _hist(client).chain_catalog("lidl") if c.name == "Mleko 1l")
+    r = client.get("/sieci")
+    assert r.status_code == 200
+    assert "Bułka testowa" in r.text and "chain-tag--kaufland" in r.text
+    assert "Biedron" not in _main(r.text)
+    assert _post(client, "k:333", "approve", mleko) == 303
+    assert _pairs(client)["k:333"] == ("approved", mleko, "manual")
+    text = client.get("/sieci").text
+    assert "Kaufland: ostatnia / mediana" in text and "5,00 zł za l" in text and "+25,0%" in text
+    assert "w Kauflandzie" in text and "Biedron" not in _main(text)
+    assert _post(client, "k:444", "reject") == 303
+    assert _pairs(client)["k:444"][0] == "rejected"
+
+
+def test_page_three_chains_columns_and_dash(client: TestClient) -> None:
+    mleko = _both(client)
+    _kaufland(client)
+    h = _hist(client)
+    h.chain_pair_approve("b:111", mleko, "manual")
+    text = client.get("/sieci").text
+    assert "Kaufland: ostatnia / mediana" not in text  # bez pary Kauflanda nie ma kolumny
+    h.chain_pair_approve("k:333", mleko, "manual")
+    ser = next(c.art_id for c in h.chain_catalog("lidl") if c.name == "Ser 200g")
+    h.chain_pair_approve("b:222", ser, "manual")  # „Chleb” bez gramatury: nieporównywalny
+    h.chain_pair_approve(
+        "k:444", next(c.art_id for c in h.chain_catalog("lidl") if c.name == "Jogurt 150g"), "manual"
+    )
+    h.chain_pair_approve(f"b:{EAN}", mleko, "manual")  # jednostronna gramatura: „Bez ceny”
+    text = client.get("/sieci").text
+    assert "Biedronka: ostatnia / mediana" in text and "Kaufland: ostatnia / mediana" in text
+    assert "Mleko 1l UHT" in text and "Mleko testowe 1l" in text
+    assert "w Lidlu" in text and "w Biedronce" in text and "w Kauflandzie" in text
+    assert "produktów Biedronki i Kauflanda" in text
+
+
+def test_page_three_chains_missing_price_is_dash(client: TestClient) -> None:
+    mleko = _both(client)
+    _kaufland(client)
+    h = _hist(client)
+    ser = next(c.art_id for c in h.chain_catalog("lidl") if c.name == "Ser 200g")
+    h.upsert_tickets(
+        "a", [{"id": "b-2", "date": "2026-10-04T10:00:00+00:00", "totalAmount": 6.0}], chain="biedronka"
+    )
+    h.save_detail("b-2", "B", ParsedReceipt(items=[ReceiptItem("b:555", "Ser 200g", 1, 6.0, 6.0)]))
+    h.chain_pair_approve("b:555", ser, "manual")
+    h.chain_pair_approve("k:333", mleko, "manual")
+    assert '<td class="r">—</td>' in client.get("/sieci").text
