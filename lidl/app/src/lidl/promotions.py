@@ -133,7 +133,9 @@ class PromotionRunner:
             ) as response:
                 response.raise_for_status()
                 html = await response.text()
-            return parse_kaufland_offers(html, self._history.kaufland_item_keys())
+            found = parse_kaufland_offers(html, self._history.kaufland_item_keys())
+            log.info("Promocje (%s): %d na produkty z paragonów", name, len(found))
+            return found
         except (aiohttp.ClientError, TimeoutError, ValueError, KeyError, TypeError) as err:
             log.warning("Promocje (%s): odczyt nieudany (%s)", name, err)
             return []
