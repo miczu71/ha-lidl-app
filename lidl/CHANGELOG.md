@@ -5,6 +5,7 @@
 - Zakładka „Sieci” porównuje ceny trzech sieci: Lidla, Biedronki i Kauflanda. Wystarczą paragony Lidla i jednej z pozostałych.
 - Porównanie ma jeden wiersz na produkt Lidla: sparowane z nim produkty Biedronki i Kauflanda stoją obok siebie, a dwa produkty tej samej sieci liczą się razem. Biedronka i Kaufland porównują się więc przez odpowiednik w Lidlu.
 - Produkty Kauflanda można parować (ten sam EAN, propozycje AI, ręcznie). Zapisane pary zostają bez zmian.
+- „Bez ceny” pokazuje sieć i powód (brak zakupów albo nieporównywalna waga/opakowanie); przy kilku produktach Biedronki w wierszu cena z półki ma nazwę produktu.
 
 ## 1.14.1
 
