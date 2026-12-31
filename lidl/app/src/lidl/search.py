@@ -99,13 +99,14 @@ def search_all(
             )
         )
 
-    # c) promocje Lidla: lista z `promotions.py` i gazetka; kupiony produkt dostaje tylko datę końca
+    # c) promocje: `promotions.py` (Lidl, Kaufland) i gazetka Lidla; kupiony produkt dostaje tylko datę końca
     promo_rows: list[Promotion] = list(promos)
     for art_id, title, discount, start, end in history.leaflet_matches_active(today):
         promo_rows.append(
             Promotion(art_id, title, discount, date.fromisoformat(start), date.fromisoformat(end))
         )
     seen_promo: set[str] = set()
+    seen_offer: set[tuple[str, str, str, date]] = set()  # jedna oferta, wiele kodów
     for pr in promo_rows:
         if pr.art_id in seen_promo or pr.end < today or pr.start > today or not matches(pr.title, query):
             continue
@@ -114,6 +115,10 @@ def search_all(
             i = by_key[pr.art_id]
             hits[i] = replace(hits[i], until=pr.end.isoformat())
             continue
+        offer = (chain_of_code(pr.art_id), pr.title, pr.discount, pr.end)
+        if offer in seen_offer:
+            continue
+        seen_offer.add(offer)
         hits.append(
             SearchHit(
                 kind="promo",

@@ -231,3 +231,20 @@ async def test_send_points_deep_link_at_given_path(monkeypatch: pytest.MonkeyPat
     assert session.payload["data"]["url"] == notify.PANEL + "/kaufland"
     assert await notify.send(session, ("t", "b"))  # type: ignore[arg-type]
     assert session.payload["data"]["clickAction"] == notify.PANEL
+
+
+def test_search_shows_one_row_for_offer_with_many_codes(tmp_path: Path) -> None:
+    h = _kaufland_history(tmp_path)
+    other = Promotion("k:9999999999999", PROMO.title, PROMO.discount, PROMO.start, PROMO.end)
+    hits = search_all(h, "ser", today=TODAY, promos=[PROMO, other])
+    assert [x.kind for x in hits] == ["promo"]
+
+
+def test_active_keeps_watched_code_of_merged_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    h = _kaufland_history(tmp_path)
+    codes = ["k:1000000000001", "k:2000000000002"]
+    monkeypatch.setattr(h, "enabled_codes", lambda today: set(codes))
+    monkeypatch.setattr(h, "watched_codes", lambda: {codes[0]})
+    runner = PromotionRunner(None, h)  # type: ignore[arg-type]
+    runner.latest = [Promotion(c, "Ser testowy", "-10%", TODAY, TODAY) for c in codes]
+    assert [p.art_id for p in runner.active(TODAY)] == [codes[0]]

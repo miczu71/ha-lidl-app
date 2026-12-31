@@ -1,10 +1,11 @@
 """Promocje w sklepach na nasze produkty (E4; rozpoznanie w docs/PLAN_E4_gazetki.md).
 
-Dwa publiczne źródła (bez logowania) z kodami artykułów — tymi samymi co na paragonach i w kuponach:
+Publiczne źródła (bez logowania) z numerami artykułów z paragonów i kuponów:
 - lidl.pl, kategoria „Żywność i napoje” (`q/api/search`): hity gazetki z ceną i oknem promocji. Pozycje
   z ceną Lidl Plus (`lidlPlus`) pomijamy — to kupony, aktywuje je E3.
 - oferty sklepu (`offers.lidlplus.com`, najczęstszy sklep z paragonów): promocje wielosztukowe
   („-20% przy zakupie 2 szt.”, „2 + 1 gratis”).
+- oferta tygodnia Kauflanda (E34.4, `kaufland_offers.py`), sklep z paragonów Kauflanda.
 Błąd źródła nie przerywa porannego przebiegu — wtedy po prostu nie ma linii z promocjami. Lista żyje w pamięci
 do następnego odświeżenia (rano i przy starcie add-onu). Promocje z gazetki (E4.3) są w bazie, `leaflet.py`.
 """
@@ -109,7 +110,7 @@ class PromotionRunner:
         """Promocje trwające dziś na produkty z listy „Kupowane regularnie” (włączone) — także zaczęte
         wcześniej, bo gazetka bywa przetworzona dopiero po porannym przebiegu (co już zgłoszone, odsiewa
         `DailyJob`). Każdy produkt raz, wygrywa pierwsze źródło (lidl.pl, oferty sklepu, gazetka); oferta na
-        kilka kodów też raz."""
+        kilka kodów też raz — pod kodem obserwowanym, jeśli któryś z nich obserwujemy."""
         codes = self._history.enabled_codes(today)
         leaflet = [
             Promotion(a, t, d, date.fromisoformat(s), date.fromisoformat(e))
@@ -119,7 +120,9 @@ class PromotionRunner:
         for p in self.latest + leaflet:
             if p.start <= today <= p.end and p.art_id in codes:
                 by_code.setdefault(p.art_id, p)
-        return list({(chain_of_code(p.art_id), p.title, p.discount): p for p in by_code.values()}.values())
+        watched = self._history.watched_codes()  # obserwowany na końcu, więc to on zostaje po scaleniu
+        offers = sorted(by_code.values(), key=lambda p: p.art_id in watched)
+        return list({(chain_of_code(p.art_id), p.title, p.discount): p for p in offers}.values())
 
     async def _kaufland(self, store: str) -> list[Promotion]:
         """Oferta tygodnia Kauflanda (E34.4): HTML, nie JSON; błąd sieci albo parsera to ostrzeżenie."""
