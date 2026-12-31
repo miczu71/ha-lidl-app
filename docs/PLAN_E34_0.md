@@ -38,4 +38,8 @@ uruchomienie). Kroki usera: `login` → logowanie w przeglądarce → `code '<ad
 - Logowanie na stronie Kauflanda + wklejenie adresu działa; odświeżenie tokenu działa.
 - Paragony: są, pozycje mają `gtin`; kwoty w groszach (`int`), `quantity` float; pola m.in.
   `store{id,name,street,city}`, `promotions`, `positions[].materialGroup/itemno`, `refundPositions`, `receiptText`.
-- Kupony, gamifikacja, oferty, sklepy, config: brak zapisanej odpowiedzi (nie 200); statusy do ustalenia.
+- Refresh token **rotuje** (add-on musi zapisywać nowy po każdym odświeżeniu); access ważny 86400 s.
+- Z tym samym tokenem i nagłówkami: `coupons` 403 (1484 B, tyle co bez tokenu), `gamification` 404,
+  `personalised/offers` 404; `app.kaufland.net` (`config`, `stores`, `offers`, `bff/offers`) 401.
+  Wniosek (NIEZWERYFIKOWANY): inne nagłówki lub uwierzytelnienie niż dla paragonów. Przed K3/K4 jadx na klasach
+  klienta HTTP. Do tego czasu K3 i K4 nie mają potwierdzonego źródła; publiczna oferta tygodnia z www działa.

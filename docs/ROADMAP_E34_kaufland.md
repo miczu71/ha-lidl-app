@@ -108,7 +108,7 @@ Poza zakresem: paragony z zagranicznych Kauflandów, lista zakupów (w Lidlu te�
 
 - [x] Wywiad, próby bez konta, plan zatwierdzony (2026-12-31).
 - [x] K0a REA APK (wynik: `PLAN_E34_0.md`; API kuponów i ofert jest)
-- [x] K0b spike na koncie i bramka: GO (kupony i oferty jeszcze bez odpowiedzi 200)
+- [x] K0b spike na koncie i bramka: GO; kupony i oferty 403/401/404 — przed K3 i K4 rozpoznać uwierzytelnienie (jadx)
 - [ ] D design
 - [ ] K1 konto, import, Budżet
 - [ ] K2 porównanie trzech sieci
