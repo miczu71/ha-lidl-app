@@ -515,6 +515,8 @@ def test_kaufland_page_needs_account_and_activation_returns_there(
     r = client.get("/kaufland", follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/kupony"
     assert 'href="/kaufland"' not in client.get("/kupony").text
+    part = client.get("/kaufland", headers={"HX-Request": "true"})
+    assert part.status_code == 200 and "kupony-osoba" not in part.text
 
     _accounts(client, ("Osoba 1", "kaufland"))
 

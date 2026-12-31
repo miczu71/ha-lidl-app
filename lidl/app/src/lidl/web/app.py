@@ -1176,7 +1176,8 @@ def create_app(settings: Settings) -> FastAPI:
 
     @app.get("/kaufland")
     async def kaufland_coupons_page(request: Request) -> Response:
-        if not has_kaufland(request):
+        # odświeżanie htmx dostaje pustą stronę, nie przekierowanie: `hx-select` wyciąłby karty Lidla
+        if not has_kaufland(request) and not request.headers.get("hx-request"):
             return go(request, "/kupony")
         ctx = coupons_ctx(request, "kaufland", "/kaufland")
         return render(request, "kaufland.html", section="kaufland", **ctx)
