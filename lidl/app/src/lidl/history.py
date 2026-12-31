@@ -40,7 +40,7 @@ from .savings import (
     promo_group,
     split_promo,
 )
-from .text import matches, month_bounds
+from .text import CHAIN_LABELS, matches, month_bounds
 
 if TYPE_CHECKING:
     from .coupons import Coupon
@@ -3012,7 +3012,7 @@ class History:
             s["savings"] += t.savings
             s["last_day"] = t.day
             s["accounts"][t.account] += 1
-        geo = {chain: self._store_geo(chain) for chain in ("lidl", "biedronka", "kaufland")}
+        geo = {chain: self._store_geo(chain) for chain in CHAIN_LABELS}
         return sorted(
             (
                 StoreStats(
@@ -3036,7 +3036,7 @@ class History:
         )
         return {code for (code,) in rows if code} - self._store_geo("lidl").keys()
 
-    def biedronka_stores_without_geo(self, chain: str = "biedronka") -> dict[str, tuple[str, str, str]]:
+    def address_stores_without_geo(self, chain: str) -> dict[str, tuple[str, str, str]]:
         """Sklepy Biedronki (albo Kauflanda) jeszcze nie geokodowane: kod → (ulica, kod pocztowy,
         miejscowość) z najnowszego
         paragonu (do `geo.py`). Brak adresu (API oddaje `---`) = puste pola."""

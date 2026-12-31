@@ -21,6 +21,11 @@ CHAIN_LABELS = {"lidl": "Lidl", "biedronka": "Biedronka", "kaufland": "Kaufland"
 CHAIN_WHERE = {"lidl": "w Lidlu", "biedronka": "w Biedronce", "kaufland": "w Kauflandzie"}
 
 
+def can_compare(chains: set[str]) -> bool:
+    """Strona „Sieci” porównuje ceny Lidla i Biedronki: potrzebne obie."""
+    return {"lidl", "biedronka"} <= chains
+
+
 def chain_label(chain: str) -> str:
     return CHAIN_LABELS.get(chain, chain.capitalize())
 

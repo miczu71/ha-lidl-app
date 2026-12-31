@@ -18,7 +18,7 @@
     <div class="acc__who">
       <span class="avatar" aria-hidden="true">{{ (a.label.split()|map('first')|join)[:2]|upper }}</span>
       <div>
-        <div class="name">{{ a.label }} <span class="chain-tag chain-tag--{{ a.chain }}">{{ a.chain|capitalize }}</span>{% if a.connected %}<span class="status status--on">Połączone</span>{% else %}<span class="status">Nie zalogowano</span>{% endif %}</div>
+        <div class="name">{{ a.label }} <span class="chain-tag chain-tag--{{ a.chain }}">{{ chain_label(a.chain) }}</span>{% if a.connected %}<span class="status status--on">Połączone</span>{% else %}<span class="status">Nie zalogowano</span>{% endif %}</div>
         <div class="meta">{% if a.connected %}Sesja odnawia się automatycznie.{% else %}Zaloguj konto, żeby pobierać paragony i kupony.{% endif %}</div>
       </div>
     </div>

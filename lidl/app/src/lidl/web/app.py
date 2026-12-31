@@ -53,6 +53,7 @@ from lidl.settings import COUNTRY, Settings
 from lidl.sync import HistorySync
 from lidl.text import (
     CHAIN_LABELS,
+    can_compare,
     chain_label,
     count_text,
     fmt_date,
@@ -201,7 +202,7 @@ def create_app(settings: Settings) -> FastAPI:
                     await chain_savings.refresh_accounts(history, service)
                 except Exception:
                     log.exception("Oszczędzanie Biedronki: odświeżenie kont nieudane")
-                if {"lidl", "biedronka"} <= history.has_chains():
+                if can_compare(history.has_chains()):
                     try:
                         await chain_pairs.propose(history, session, settings)
                     except Exception:
@@ -296,6 +297,7 @@ def create_app(settings: Settings) -> FastAPI:
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None, lifespan=lifespan)
     app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
     templates = Jinja2Templates(directory=HERE / "templates")
+    templates.env.globals["chain_label"] = chain_label
 
     @app.middleware("http")
     async def guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
@@ -1372,7 +1374,7 @@ def create_app(settings: Settings) -> FastAPI:
     def chains_history(request: Request) -> History | None:
         """Zakładka „Sieci” porównuje Lidla z Biedronką, więc istnieje tylko przy paragonach obu."""
         history: History = request.app.state.history
-        return history if {"lidl", "biedronka"} <= history.has_chains() else None
+        return history if can_compare(history.has_chains()) else None
 
     @app.get("/sieci")
     async def chains_page(request: Request, kat: str | None = None, m: str = "") -> Response:

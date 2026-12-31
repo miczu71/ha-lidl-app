@@ -12,7 +12,9 @@ import binascii
 import re
 from typing import Any
 
+from .receipt_biedronka import _num
 from .receipt_html import ParsedReceipt, ReceiptItem
+from .savings import _norm
 
 _AMOUNT = re.compile(r"\d+,\d{2}(?!\d)")
 _WEIGHT = re.compile(r"(\d+,\d{3})\s*KG\b\s+(\d+,\d{2})(?!\d)", re.IGNORECASE)
@@ -24,14 +26,7 @@ _STORE_KEYS = ("id", "name", "street", "city")
 _POSITION_KEYS = ("name", "quantity", "quantityUnit", "unitPrice", "total", "gtin")
 
 
-def _num(value: Any) -> float:
-    try:
-        return float(str(value).replace(",", "."))
-    except ValueError:
-        return 0.0
-
-
-def _money(value: Any) -> float:
+def money(value: Any) -> float:
     return round(_num(value) / 100, 2)
 
 
@@ -42,10 +37,6 @@ def _positions(receipt: dict[str, Any], key: str) -> list[dict[str, Any]]:
 
 def _name(position: dict[str, Any]) -> str:
     return str(position.get("name") or "").strip()
-
-
-def _norm(text: str) -> str:
-    return " ".join(text.split()).casefold()
 
 
 def _printed_lines(receipt: dict[str, Any]) -> list[str]:
@@ -130,7 +121,7 @@ def parse_kaufland(receipt: dict[str, Any]) -> ParsedReceipt:
         located = _locate(lines, positions) if sign > 0 else [None] * len(positions)
         for position, index in zip(positions, located, strict=True):
             name = _name(position)
-            paid = _money(position.get("total"))
+            paid = money(position.get("total"))
             if sign < 0:
                 paid = -abs(paid)
             if "kaucj" in name.lower():
@@ -140,7 +131,7 @@ def parse_kaufland(receipt: dict[str, Any]) -> ParsedReceipt:
                     parsed.deposit_refunded = round(parsed.deposit_refunded - paid, 2)
                 continue
             quantity = _num(position.get("quantity") or 1)
-            unit_price = _money(position.get("unitPrice"))
+            unit_price = money(position.get("unitPrice"))
             is_weight = str(position.get("quantityUnit") or "").upper() == "KG"
             total = paid
             if is_weight:

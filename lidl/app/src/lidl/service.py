@@ -19,6 +19,7 @@ from .client.biedronka import auth_code_from_redirect as biedronka_code
 from .client.exceptions import LidlPlusAuthError, LidlPlusError
 from .client.kaufland import KauflandApi, KauflandLogin
 from .client.kaufland import auth_code_from_redirect as kaufland_code
+from .receipt_kaufland import money
 from .settings import COUNTRY, LANGUAGE
 
 BIEDRONKA_FRESH_PAGES = 20  # limit stron listy świeżych zakupów
@@ -229,8 +230,8 @@ def _kaufland_row(receipt: dict[str, Any]) -> dict[str, Any]:
     return {
         "id": f"k:{receipt['id']}",
         "date": receipt["timestamp"],
-        "totalAmount": round(float(receipt.get("sum") or 0) / 100, 2),
-        "savings": round(float(receipt.get("saving") or 0) / 100, 2),
+        "totalAmount": money(receipt.get("sum")),
+        "savings": money(receipt.get("saving")),
         "couponsUsedCount": 0,
         "storeCode": str(store.get("id") or "") or None if isinstance(store, dict) else None,
         "articlesCount": -1,

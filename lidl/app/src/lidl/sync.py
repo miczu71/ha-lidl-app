@@ -231,7 +231,8 @@ class HistorySync:
                     pending += self._history.pending_foreign_details(slug, tuple(countries))
                 progress.total = len(pending)
                 for ticket_id, ticket_country in pending:
-                    await self._sleep(self._pause)
+                    if chain != "kaufland":  # jego szczegół jest już w pamięci z listy
+                        await self._sleep(self._pause)
                     try:
                         detail = await self._source.ticket(slug, ticket_id, ticket_country)
                     except LidlPlusError as err:

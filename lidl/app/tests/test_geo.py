@@ -130,7 +130,7 @@ def test_biedronka_address_comes_from_the_ticket_and_placeholder_is_blank(tmp_pa
     h = _bdr_history(
         tmp_path, ("7001", "ul. Przykładowa 1", "50-001", "Miasto A"), ("7003", "---", "---", "---")
     )
-    assert h.biedronka_stores_without_geo() == {
+    assert h.address_stores_without_geo("biedronka") == {
         "7001": ("ul. Przykładowa 1", "50-001", "Miasto A"),
         "7003": ("", "", ""),
     }
@@ -164,14 +164,14 @@ async def test_biedronka_no_hit_or_no_address_saves_null_but_network_error_saves
         "1111": None,
         "2222": None,
     }  # brak trafienia i brak adresu = NULL; 3333 (błąd sieci) → jutro
-    assert h.biedronka_stores_without_geo().keys() == {"3333"}
+    assert h.address_stores_without_geo("biedronka").keys() == {"3333"}
 
 
 async def test_biedronka_malformed_answer_saves_nothing_and_retries_tomorrow(tmp_path: Path) -> None:
     h = _bdr_history(tmp_path, ("1111", "ul. A 1", "50-001", "Miasto A"))
     session = NominatimSession({"error": "x"})
     assert await refresh_store_geo_biedronka(session, h, pause=0) == 0  # type: ignore[arg-type]
-    assert h.biedronka_stores_without_geo().keys() == {"1111"}  # bez zapisu NULL
+    assert h.address_stores_without_geo("biedronka").keys() == {"1111"}  # bez zapisu NULL
 
 
 async def test_refresh_all_store_geo_one_source_failing_does_not_block_the_other(
@@ -237,7 +237,7 @@ async def test_biedronka_malformed_answer_for_one_store_skips_it_and_geocodes_th
     )
     assert await refresh_store_geo_biedronka(session, h, pause=0) == 2  # type: ignore[arg-type]
     assert len(session.requests) == 3
-    assert h.biedronka_stores_without_geo().keys() == {"2222"}  # zły sklep wróci jutro, reszta zapisana
+    assert h.address_stores_without_geo("biedronka").keys() == {"2222"}  # zły sklep wraca jutro
 
 
 async def test_biedronka_repeated_malformed_answers_abort_the_run(tmp_path: Path) -> None:

@@ -69,7 +69,7 @@ async def refresh_store_geo_biedronka(
     missing = {
         (chain, code): address
         for chain in ("biedronka", "kaufland")
-        for code, address in history.biedronka_stores_without_geo(chain).items()
+        for code, address in history.address_stores_without_geo(chain).items()
     }  # jedna pętla dla obu sieci: wspólny limit 1 zapytanie/s
     located = 0
     bad_in_a_row = 0

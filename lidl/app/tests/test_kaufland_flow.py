@@ -146,7 +146,7 @@ def test_store_without_geo_and_stats_include_kaufland(tmp_path: Path) -> None:
         history._db.execute(
             "UPDATE tickets SET store_code = 'XX1', store_address = 'ul. A 1', store_locality = 'Miasto A'"
         )
-    assert history.biedronka_stores_without_geo("kaufland") == {"XX1": ("ul. A 1", "", "Miasto A")}
+    assert history.address_stores_without_geo("kaufland") == {"XX1": ("ul. A 1", "", "Miasto A")}
     history.save_store_geo([("XX1", 1.0, 2.0)], chain="kaufland")
     assert history.stores()[0].location == (1.0, 2.0)
 
