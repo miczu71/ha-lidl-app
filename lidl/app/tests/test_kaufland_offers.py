@@ -183,7 +183,8 @@ def test_search_marks_kaufland_promo_and_coupon_as_kaufland(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     h = _kaufland_history(tmp_path)
-    monkeypatch.setattr(h, "kaufland_coupons_active", lambda today: [("Ser testowy kupon", "2027-01-04")])
+    coupon = ("Ser testowy kupon", "2027-01-04")
+    monkeypatch.setattr(h, "coupons_active", lambda today, *, kaufland=False: [coupon] if kaufland else [])
     hits = search_all(h, "ser", today=TODAY, promos=[PROMO])
     assert [(x.kind, x.chain) for x in hits] == [("promo", "kaufland"), ("coupon", "kaufland")]
 
