@@ -370,6 +370,7 @@ def test_v19_queues_only_kaufland_receipts_for_refetch(tmp_path: Path) -> None:
     h.upsert_tickets("a", [{"id": "l1", "date": "2026-01-01T10:00:00"}])
     h.upsert_tickets("k", [{"id": "k:1", "date": "2026-01-02T10:00:00"}], chain="kaufland")
     h._db.execute("UPDATE tickets SET detail_fetched = 1, detail_version = 3")
+    h._db.execute("ALTER TABLE coupons DROP COLUMN chain")
     h._db.execute("PRAGMA user_version = 18")
     h._db.commit()
     del h
@@ -379,6 +380,7 @@ def test_v19_queues_only_kaufland_receipts_for_refetch(tmp_path: Path) -> None:
     assert h.pending_details("k") == ["k:1"] and h.pending_details("a") == []
     assert (tmp_path / "h.db.pre-kaufland-itemno").is_file()
     assert not (tmp_path / "h.db.pre-kaufland-dept").exists()
+    assert "chain" in {r[1] for r in h._db.execute("PRAGMA table_info(coupons)")}
 
 
 def test_effect_and_search_skip_kaufland_coupons(tmp_path: Path) -> None:
