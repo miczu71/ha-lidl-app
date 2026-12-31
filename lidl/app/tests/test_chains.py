@@ -9,7 +9,8 @@ from fastapi.testclient import TestClient
 
 from lidl.history import ChainPair, History, PlPrice, ShelfPrice
 from lidl.receipt_html import ParsedReceipt, ReceiptItem
-from lidl.web.chains import compare
+from lidl.text import can_compare
+from lidl.web.chains import NOT_BOUGHT, NOT_COMPARABLE, compare
 
 HX = {"hx-request": "true"}
 EAN = "5900000000017"
@@ -473,7 +474,7 @@ def test_compare_only_kaufland_and_lidl() -> None:
 def test_compare_two_products_of_one_chain_share_a_series() -> None:
     # Biedronka: 8 (b:1) i 14 (b:2) -> mediana 11, ostatnia 14. Lidl 10 liczony raz (11 > 10 -> 0).
     # Zakupy B względem Lidla 10: 8 -> 0, 14 -> 4.
-    rows = [_row("l:1", "2026-11-01", 10.0), _row("b:2", "2026-11-05", 14.0), _row("b:1", "2026-11-02", 8.0)]
+    rows = [_row("l:1", "2026-11-01", 10.0), _row("b:2", "2026-11-02", 8.0), _row("b:1", "2026-11-05", 14.0)]
     c = compare([_pair("b:2"), _pair()], rows, {}, TODAY)
     (r,) = c.rows
     assert r.biedronka and (r.biedronka.median, r.biedronka.last) == (11.0, 14.0)
@@ -491,7 +492,7 @@ def test_compare_incomparable_kaufland_next_to_comparable_biedronka() -> None:
     c = compare([_pair(), _pair("k:1")], rows, {}, TODAY)
     (r,) = c.rows
     assert r.kaufland is None and [code for code, _n in r.products] == ["b:1"]
-    assert [n.b_art_id for n in c.no_price] == ["k:1"]
+    assert [(n.b_art_id, n.reason) for n in c.no_price] == [("k:1", NOT_COMPARABLE)]
     assert c.savings == {"lidl": 0.0, "biedronka": pytest.approx(2.0)}
     assert (c.covered_products, c.total_products) == (2, 2)
 
@@ -518,6 +519,45 @@ def test_compare_category_from_first_paired_code() -> None:
     cats = {"b:1": "kids", "k:1": "food"}
     assert compare(pairs, rows, cats, TODAY, category="kids").rows[0].category == "kids"
     assert compare(pairs, rows, cats, TODAY, category="food").rows == []
+
+
+def test_compare_reason_when_not_bought_in_window() -> None:
+    rows = [_row("l:1", "2026-11-01", 10.0), _row("b:1", "2024-01-02", 12.0)]
+    c = compare([_pair()], rows, {}, TODAY)
+    assert [n.reason for n in c.no_price] == [NOT_BOUGHT]
+
+
+def test_compare_float_noise_is_a_tie() -> None:
+    # 1,05 / 0,35 = 3,0000000000000004, a 1,50 / 0,5 = 3,0
+    rows = [
+        _row("l:1", "2026-11-01", 1.05, name="Sok 0,35l"),
+        _row("b:1", "2026-11-02", 1.50, name="Sok 0,5l"),
+    ]
+    (r,) = compare([_pair()], rows, {}, TODAY).rows
+    assert (r.cheaper, r.cheaper_label) == ("", "Tak samo")
+
+
+def test_compare_category_skips_products_without_one() -> None:
+    rows = [_row("l:1", "2026-11-01", 10.0), _row("b:1", "2026-11-02", 12.0), _row("k:1", "2026-11-03", 8.0)]
+    (r,) = compare([_pair(), _pair("k:1")], rows, {"k:1": "drugstore"}, TODAY).rows
+    assert r.category == "drugstore"
+
+
+def test_page_shelf_price_ignores_kaufland_product(client: TestClient) -> None:
+    mleko = _both(client)
+    _kaufland(client)
+    h = _hist(client)
+    h.chain_pair_approve("b:111", mleko, "manual")
+    ser = next(c.art_id for c in h.chain_catalog("lidl") if c.name == "Ser 200g")
+    h.upsert_tickets(
+        "a", [{"id": "k-2", "date": "2026-10-04T10:00:00+00:00", "totalAmount": 6.0}], chain="kaufland"
+    )
+    h.save_detail("k-2", "K", ParsedReceipt(items=[ReceiptItem(f"k:{EAN}", "Ser 200g", 1, 6.0, 6.0)]))
+    h.chain_pair_approve(f"k:{EAN}", ser, "manual")
+    h.set_setting("biedronka_store", "0001")
+    h.shelf_replace("0001", [_shelf_stock("111", 2.79, "yes"), _shelf_stock(EAN, 9.99, "yes")])
+    text = client.get("/sieci").text
+    assert "2,79" in text and "9,99" not in text
 
 
 def _kaufland(client: TestClient) -> None:
@@ -592,3 +632,8 @@ def test_page_three_chains_missing_price_is_dash(client: TestClient) -> None:
     h.chain_pair_approve("b:555", ser, "manual")
     h.chain_pair_approve("k:333", mleko, "manual")
     assert '<td class="r">—</td>' in client.get("/sieci").text
+
+
+def test_can_compare_needs_lidl_and_another_chain() -> None:
+    assert can_compare({"lidl", "kaufland"})
+    assert not can_compare({"biedronka", "kaufland"}) and not can_compare({"lidl"})

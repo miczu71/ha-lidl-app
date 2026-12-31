@@ -240,3 +240,12 @@ async def test_llm_gets_names_of_both_chains(tmp_path: Path, monkeypatch: pytest
     got = _pairs(h)
     assert got["k:444"].candidates == [mleko]
     assert (got[f"k:{EAN}"].status, got[f"k:{EAN}"].source) == ("approved", "ean")
+
+
+def test_pending_ranked_by_spend_across_chains(tmp_path: Path) -> None:
+    h = _history(tmp_path)
+    _add_kaufland(h)
+    codes = [b for b, _n in h.chain_pending()]
+    spend = {c.art_id: c.spend for c in h.other_catalog()}
+    assert codes == sorted(codes, key=lambda a: (-spend[a], a))
+    assert codes.index("k:444") < codes.index(f"k:{EAN}")
